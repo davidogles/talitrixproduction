@@ -281,6 +281,9 @@ export class WebsiteTranslator extends WebsiteEditorComponent {
             });
         };
         for (const translationEl of $editable) {
+            if (translationEl.closest('[data-bs-slide], [data-bs-slide-to]')) {
+                continue;
+            }
             if (translationEl.closest('.o_not_editable')) {
                 translationEl.addEventListener('click', (ev) => {
                     ev.stopPropagation();
