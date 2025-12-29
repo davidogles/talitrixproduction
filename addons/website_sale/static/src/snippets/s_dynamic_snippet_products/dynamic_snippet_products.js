@@ -45,13 +45,7 @@ export class DynamicSnippetProducts extends DynamicSnippetCarousel {
         }
         const ribbonIds = productRibbonIds.map(productRibbon => productRibbon.id);
 
-        return [
-            '|',
-                ['variant_ribbon_id', 'in', ribbonIds],
-                '&',
-                    ['variant_ribbon_id', '=', false],
-                    ['product_tmpl_id.website_ribbon_id', 'in', ribbonIds],
-        ];
+        return [['product_tmpl_id.website_ribbon_id', 'in', ribbonIds]];
     }
 
     getTagSearchDomain() {
