@@ -1,5 +1,6 @@
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
+import { selectElements } from "@html_editor/utils/dom_traversal";
 
 export class TranslateLinkInlinePlugin extends Plugin {
     static id = "translateLinkInline";
@@ -11,6 +12,14 @@ export class TranslateLinkInlinePlugin extends Plugin {
                 linkEl.classList.add("o_translate_inline");
             }
             return container;
+        },
+        on_snippet_dropped_handlers: ({ snippetEl }) => {
+            for (const linkEl of selectElements(snippetEl, "a")) {
+                const closestNotEditableEl = linkEl.closest(".o_not_editable");
+                if (!closestNotEditableEl) {
+                    linkEl.classList.add("o_translate_inline");
+                }
+            }
         },
     };
 }
