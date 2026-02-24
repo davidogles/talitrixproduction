@@ -297,6 +297,24 @@ class ProductProduct(models.Model):
         for record in self:
             record.tax_string = record.product_tmpl_id._construct_tax_string(record.lst_price)
 
+    def _get_opposite_tax_mode_price(self, line, price_from_product):
+        '''Helper to get the opposite tax mode price_unit when switching between tax included and excluded for different models'''
+        self.ensure_one()
+        product = self
+        total_price_mapping = {
+            'tax_included': 'total_excluded',
+            'tax_excluded': 'total_included',
+        }
+        product_tax_mode = line.company_id.account_price_include
+        return line.tax_ids._filter_taxes_by_company(line.company_id)._get_tax_details(
+            price_from_product,
+            1.0,
+            rounding_method='round_globally',
+            product=product,
+            product_uom=line.product_uom_id if 'product_uom_id' in line._fields else line.uom_id,
+            document_tax_mode=product_tax_mode,
+        )[total_price_mapping[product_tax_mode]]
+
     # -------------------------------------------------------------------------
     # EDI
     # -------------------------------------------------------------------------
