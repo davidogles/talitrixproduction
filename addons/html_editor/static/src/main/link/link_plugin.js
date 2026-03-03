@@ -515,114 +515,18 @@ export class LinkPlugin extends Plugin {
         }
     }
 
-    /**
-     * open the Link popover to edit links
-     *
-     * @param {HTMLElement} [linkElement]
-     */
-    openLinkTools(linkElement, type) {
-        this.currentOverlay.close();
-        this.LinkPopoverState.editing = false;
-        if (!this.isLinkAllowedOnSelection()) {
-            return this.services.notification.add(
-                _t("Unable to create a link on the current selection."),
-                { type: "danger" }
-            );
-        }
-        let selection = this.dependencies.selection.getEditableSelection();
-        let cursorsToRestore = this.dependencies.selection.preserveSelection();
-        const commonAncestor = closestElement(selection.commonAncestorContainer);
-        linkElement = linkElement || findInSelection(selection, "a");
-        this.type = type;
-        if (
-            linkElement &&
-            (!linkElement.contains(selection.anchorNode) ||
-                !linkElement.contains(selection.focusNode))
-        ) {
-            this.extendLinkToSelection(linkElement, selection);
-            linkElement = findInSelection(selection, "a");
-            this.dependencies.history.addStep();
-            cursorsToRestore = this.dependencies.selection.preserveSelection();
-        }
-        this.linkInDocument = linkElement;
-        if (!linkElement) {
-            // create a new link element
-            linkElement = this.createLink(undefined, selection.textContent());
-        }
-
-        const selectionTextContent = selection?.textContent();
-        const isImage = !!findInSelection(selection, "img");
-
-        const applyCallback = (params) => {
-            const { attributes, label, attachmentId } = params;
-            if (this.linkInDocument) {
-                this.applyAttributes(this.linkInDocument, attributes);
-                if (!isImage) {
-                    if (
-                        this.linkInDocument.childElementCount == 0 &&
-                        cleanZWChars(this.linkInDocument.innerText) !== label
-                    ) {
-                        this.linkInDocument.innerText = label;
-                        cursorsToRestore = null;
-                    }
-                }
-            } else if (attributes.href) {
-                // prevent the link creation if the url field was empty
-
-                // create a new link with current selection as a content
-                if ((selectionTextContent && selectionTextContent === label) || isImage) {
-                    const link = this.createLink(attributes.href);
-                    const image = isImage && findInSelection(selection, "img");
-                    const figure =
-                        image?.parentElement?.matches("figure[contenteditable=false]") &&
-                        image.parentElement;
-                    if (figure) {
-                        figure.before(link);
-                        link.append(figure);
-                        if (link.parentElement === this.editable) {
-                            const baseContainer =
-                                this.dependencies.baseContainer.createBaseContainer();
-                            link.before(baseContainer);
-                            baseContainer.replaceChildren(link);
-                        }
-                    } else {
-                        const content = this.dependencies.selection.extractContent(selection);
-                        link.append(content);
-                        link.normalize();
-                        cursorsToRestore = null;
-                        selection = this.dependencies.selection.getEditableSelection();
-                        const anchorClosestElement = closestElement(selection.anchorNode);
-                        if (commonAncestor !== anchorClosestElement) {
-                            // We force the cursor after the anchorClosestElement
-                            // To be sure the link is inserted in the correct place in the dom.
-                            const [anchorNode, anchorOffset] = rightPos(anchorClosestElement);
-                            this.dependencies.selection.setSelection(
-                                { anchorNode, anchorOffset },
-                                { normalize: false }
-                            );
-                        }
-                        this.dependencies.dom.insert(link);
-                    }
-                    this.linkInDocument = link;
-                } else if (label) {
-                    const link = this.createLink(attributes.href, label);
-                    this.applyAttributes(link, attributes);
-                    this.linkInDocument = link;
-                    cursorsToRestore = null;
-                    this.dependencies.dom.insert(link);
-                }
-            }
-            if (attachmentId) {
-                this.linkInDocument.dataset.attachmentId = attachmentId;
-            }
-        };
-
-        this.restoreSavePoint = this.dependencies.history.makeSavePoint();
-        const props = {
+    getLinkPopoverProps({
+        linkElement,
+        isImage,
+        applyCallback,
+        containerElement,
+        cursorsToRestore,
+    }) {
+        return {
             document: this.document,
             linkElement,
             isImage: isImage,
-            containerElement: closestElement(selection.anchorNode),
+            containerElement: containerElement,
             ignoreDOMMutations: this.dependencies.history.ignoreDOMMutations,
             onApply: (...args) => {
                 delete this._isNavigatingByMouse;
@@ -676,6 +580,119 @@ export class LinkPlugin extends Plugin {
             allowStripDomain: this.config.allowStripDomain,
             advancedAttributeOptions: this.getResource("advanced_popover_options"),
         };
+    }
+
+    /**
+     * open the Link popover to edit links
+     *
+     * @param {HTMLElement} [linkElement]
+     */
+    openLinkTools(linkElement, type) {
+        this.currentOverlay.close();
+        this.LinkPopoverState.editing = false;
+        if (!this.isLinkAllowedOnSelection()) {
+            return this.services.notification.add(
+                _t("Unable to create a link on the current selection."),
+                { type: "danger" }
+            );
+        }
+        let selection = this.dependencies.selection.getEditableSelection();
+        let cursorsToRestore = this.dependencies.selection.preserveSelection();
+        const commonAncestor = closestElement(selection.commonAncestorContainer);
+        linkElement = linkElement || findInSelection(selection, "a");
+        this.type = type;
+        if (
+            linkElement &&
+            (!linkElement.contains(selection.anchorNode) ||
+                !linkElement.contains(selection.focusNode))
+        ) {
+            this.extendLinkToSelection(linkElement, selection);
+            linkElement = findInSelection(selection, "a");
+            this.dependencies.history.addStep();
+            cursorsToRestore = this.dependencies.selection.preserveSelection();
+        }
+        this.linkInDocument = linkElement;
+        if (!linkElement) {
+            // create a new link element
+            linkElement = this.createLink(undefined, selection.textContent());
+        }
+
+        const selectionTextContent = selection?.textContent();
+        const isImage = !!findInSelection(selection, "img");
+
+        const applyCallback = (params) => {
+            const { attributes, label, attachmentId } = params;
+            if (this.linkInDocument) {
+                this.applyAttributes(this.linkInDocument, attributes);
+                if (!isImage) {
+                    if (
+                        this.linkInDocument.childElementCount == 0 &&
+                        cleanZWChars(this.linkInDocument.innerText) !== label
+                    ) {
+                        this.linkInDocument.innerText = label;
+                        cursorsToRestore.restore = null;
+                    }
+                }
+            } else if (attributes.href) {
+                // prevent the link creation if the url field was empty
+
+                // create a new link with current selection as a content
+                if ((selectionTextContent && selectionTextContent === label) || isImage) {
+                    const link = this.createLink(attributes.href);
+                    const image = isImage && findInSelection(selection, "img");
+                    const figure =
+                        image?.parentElement?.matches("figure[contenteditable=false]") &&
+                        image.parentElement;
+                    if (figure) {
+                        figure.before(link);
+                        link.append(figure);
+                        if (link.parentElement === this.editable) {
+                            const baseContainer =
+                                this.dependencies.baseContainer.createBaseContainer();
+                            link.before(baseContainer);
+                            baseContainer.replaceChildren(link);
+                        }
+                    } else {
+                        const content = this.dependencies.selection.extractContent(selection);
+                        link.append(content);
+                        link.normalize();
+                        cursorsToRestore.restore = null;
+                        selection = this.dependencies.selection.getEditableSelection();
+                        const anchorClosestElement = closestElement(selection.anchorNode);
+                        if (commonAncestor !== anchorClosestElement) {
+                            // We force the cursor after the anchorClosestElement
+                            // To be sure the link is inserted in the correct place in the dom.
+                            const [anchorNode, anchorOffset] = rightPos(anchorClosestElement);
+                            this.dependencies.selection.setSelection(
+                                { anchorNode, anchorOffset },
+                                { normalize: false }
+                            );
+                        }
+                        this.dependencies.dom.insert(link);
+                    }
+                    this.linkInDocument = link;
+                } else if (label) {
+                    const link = this.createLink(attributes.href, label);
+                    this.applyAttributes(link, attributes);
+                    this.linkInDocument = link;
+                    cursorsToRestore.restore = null;
+                    this.dependencies.dom.insert(link);
+                }
+            }
+            if (attachmentId) {
+                this.linkInDocument.dataset.attachmentId = attachmentId;
+            }
+        };
+
+        this.restoreSavePoint = this.dependencies.history.makeSavePoint();
+        const containerElement = closestElement(selection.anchorNode);
+        const props = this.getLinkPopoverProps({
+            linkElement,
+            isImage,
+            applyCallback,
+            containerElement,
+            cursorsToRestore,
+        });
 
         const popover = this.getActivePopover(linkElement);
         if (popover) {
@@ -725,7 +742,7 @@ export class LinkPlugin extends Plugin {
                         { normalize: false }
                     );
                     link.remove();
-                } else if (cursors) {
+                } else if (cursors?.restore) {
                     cursors.restore();
                 } else {
                     this.dependencies.selection.setCursorEnd(link);

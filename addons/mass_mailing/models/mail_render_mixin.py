@@ -21,3 +21,17 @@ class MailRenderMixin(models.AbstractModel):
                     blacklist=['/unsubscribe_from_list', '/view', '/cards']
                 )
         return rendered
+
+    def _filter_urls_and_labels(self, link_nodes, urls_and_labels):
+        """Return only the links in which link tracking is enabled"""
+
+        tracked_link_nodes = []
+        tracked_urls_and_labels = []
+        for node, url_and_label in zip(link_nodes, urls_and_labels):
+            prop = node.attrib if node is not None else None
+            if prop and prop.get('data-no-tracking') and prop.get('data-no-tracking') == '1':
+                continue
+            tracked_link_nodes.append(node)
+            tracked_urls_and_labels.append(url_and_label)
+
+        return tracked_link_nodes, tracked_urls_and_labels
