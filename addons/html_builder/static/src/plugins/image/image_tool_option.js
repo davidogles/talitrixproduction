@@ -6,7 +6,13 @@ import { ImageFormatOption } from "@html_builder/plugins/image/image_format_opti
 import { ImageTransformOption } from "./image_transform_option";
 import { MediaSizeOption } from "./media_size_option";
 import { dynamicSVGSelector } from "../utils";
+<<<<<<< a84777bc974e5d9352dde629492241c78bb7eaa8
 import { registry } from "@web/core/registry";
+||||||| 3b9e5bb8f71eb8ad7cf906629337ed7949143b35
+=======
+import { getMimetypeBeforeShape } from "@html_builder/utils/image";
+import { isImageSupportedForProcessing } from "@html_editor/main/media/image_post_process_plugin";
+>>>>>>> c76d451f17c67bd3782071b7eb4b62b64e5d3733
 
 export class ImageToolOption extends BaseOptionComponent {
     static id = "image_tool_option";
@@ -20,12 +26,17 @@ export class ImageToolOption extends BaseOptionComponent {
     };
     setup() {
         super.setup();
-        this.state = useDomState((editingElement) => ({
-            isImageAnimated: editingElement.classList.contains("o_animate"),
-            isGridMode: editingElement.closest(".o_grid_mode, .o_grid"),
-            isSocialMediaImg: editingElement.classList.contains("social_media_img"),
-            isDynamicSVG: editingElement.matches(dynamicSVGSelector),
-        }));
+        this.state = useDomState(async (editingElement) => {
+            const mimetype = await getMimetypeBeforeShape(editingElement);
+            const showCropTool = await isImageSupportedForProcessing(editingElement, mimetype);
+            return {
+                isImageAnimated: editingElement.classList.contains("o_animate"),
+                isGridMode: editingElement.closest(".o_grid_mode, .o_grid"),
+                isSocialMediaImg: editingElement.classList.contains("social_media_img"),
+                isDynamicSVG: editingElement.matches(dynamicSVGSelector),
+                showCropTool,
+            };
+        });
     }
 }
 
