@@ -25,8 +25,8 @@ export class PresetInfoPopup extends Component {
             selectedPartnerId: partner?.id || null,
             name: partner?.name || "",
             email: partner?.email || "",
-            phone: partner?.phone || "",
-            phoneError: "",
+            phoneCountryId: partner?.country_id?.id || companyCountryId || null,
+            phoneLocal: "",
             street: partner?.street || "",
             countryId: partner?.country_id?.id || companyCountryId || null,
             stateId: partner?.state_id?.id || companyStateId || null,
@@ -40,13 +40,13 @@ export class PresetInfoPopup extends Component {
     }
 
     async setInformations() {
-        if (this.preset.needsPartner || this.state.phone) {
+        if (this.preset.needsPartner || this.state.phoneLocal) {
             const countryId = parseInt(this.state.countryId, 10) || null;
             const stateId = parseInt(this.state.stateId, 10) || null;
             const partnerData = {
                 name: this.state.name,
                 email: this.state.email,
-                phone: this.state.phone,
+                phone: this.fullPhone,
                 street: this.state.street,
                 city: this.state.city,
                 country_id: countryId,
@@ -78,6 +78,41 @@ export class PresetInfoPopup extends Component {
         this.props.close();
     }
 
+    selectExistingPartner(event) {
+        const partner = this.selfOrder.models["res.partner"].get(event.target.value);
+        this.state.name = partner?.name || "";
+        this.state.email = partner?.email || "";
+        this.state.street = partner?.street || "";
+        this.state.city = partner?.city || "";
+        this.state.countryId = partner?.country_id?.id || null;
+        this.state.stateId = partner?.state_id?.id || null;
+        this.state.zip = partner?.zip || "";
+        // Parse phone into prefix + local digits
+        const phone = partner?.phone || "";
+        if (phone.startsWith("+")) {
+            const sorted = [...this.allCountries].sort(
+                (a, b) => String(b.phone_code).length - String(a.phone_code).length
+            );
+            const matched = sorted.find((c) => phone.startsWith("+" + c.phone_code));
+            if (matched) {
+                this.state.phoneCountryId = matched.id;
+                this.state.phoneLocal = phone.slice(("+" + matched.phone_code).length).trim();
+            } else {
+                this.state.phoneLocal = phone;
+            }
+        } else {
+            this.state.phoneLocal = phone;
+        }
+    }
+
+    get existingPartners() {
+        return this.selfOrder.models["res.partner"].getAll();
+    }
+
+    get partnerIsSelected() {
+        return this.state.selectedPartnerId && this.state.selectedPartnerId !== "0";
+    }
+
     close() {
         this.props.close();
     }
@@ -101,12 +136,39 @@ export class PresetInfoPopup extends Component {
         return country?.state_ids || [];
     }
 
+    flagEmoji(code) {
+        return [...code.toUpperCase()]
+            .map((c) => String.fromCodePoint(0x1f1e6 + c.charCodeAt(0) - 65))
+            .join("");
+    }
+
+    get allCountries() {
+        return this.selfOrder.models["res.country"]
+            .getAll()
+            .filter((c) => c.phone_code)
+            .sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    get selectedCountry() {
+        return this.selfOrder.models["res.country"].get(this.state.phoneCountryId);
+    }
+
+    get phonePrefix() {
+        const country = this.selectedCountry;
+        return country?.phone_code ? `+${country.phone_code}` : "";
+    }
+
+    get fullPhone() {
+        const local = this.state.phoneLocal.trim();
+        return local ? this.phonePrefix + local : "";
+    }
+
     get validSelection() {
         return this.selfOrder.isValidSelection(this.selfOrder.currentOrder.raw.preset_time, {
             id: parseInt(this.state.selectedPartnerId),
             name: this.state.name,
             email: this.state.email,
-            phone: this.state.phone,
+            phone: this.fullPhone,
             street: this.state.street,
             city: this.state.city,
             country_id: this.state.countryId,
@@ -121,6 +183,6 @@ export class PresetInfoPopup extends Component {
     }
 
     checkPhoneFormat() {
-        return !this.state.phone || isValidPhone(this.state.phone);
+        return !this.state.phoneLocal || isValidPhone(this.fullPhone);
     }
 }
