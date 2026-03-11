@@ -238,17 +238,30 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
     def _shop_lookup_products(self, options, post, search, website):
         # No limit because attributes are obtained from complete product list
-        product_count, details, fuzzy_search_term = website._search_with_fuzzy("product_template", search,
-                                                                               offset=0,
-                                                                               limit=None,
-                                                                               order=self._get_search_order(post),
-                                                                               options=options)
-        search_result = details[0].get("results", request.env["product.template"]).with_context(bin_size=True)
+        product_count, details, fuzzy_search_term = website._search_with_fuzzy(
+            "product_template",
+            search,
+            offset=0,
+            limit=None,
+            order=self._get_search_order(post),
+            options=options,
+        )
+        search_result = (
+            details[0].get("results", request.env["product.template"]).with_context(bin_size=True)
+        )
 
         return fuzzy_search_term, product_count, search_result
 
     def _shop_get_query_url_kwargs(
-        self, search, min_price, max_price, order=None, tags=None, **_kwargs
+        self,
+        search,
+        min_price,
+        max_price,
+        order=None,
+        tags=None,
+        on_sale="0",
+        in_stock="0",
+        **_kwargs,
     ):
         attribute_values = request.session.get("attribute_values", [])
         return {
@@ -258,6 +271,8 @@ class WebsiteSale(payment_portal.PaymentPortal):
             "order": order,
             "tags": tags,
             "attribute_values": attribute_values,
+            "on_sale": on_sale if on_sale != "0" else None,
+            "in_stock": in_stock if in_stock != "0" else None,
         }
 
     def _get_additional_shop_values(self, _values, **_kwargs):
@@ -289,7 +304,18 @@ class WebsiteSale(payment_portal.PaymentPortal):
         # Sends a 404 error in case of any Access error instead of 403.
         handle_params_access_error=lambda e, **_kwargs: NotFound.code,  # noqa: ARG005
     )
-    def shop(self, page=0, category=None, search="", min_price=0.0, max_price=0.0, tags="", **post):
+    def shop(
+        self,
+        page=0,
+        category=None,
+        search="",
+        min_price=0.0,
+        max_price=0.0,
+        tags="",
+        in_stock="0",
+        on_sale="0",
+        **post,
+    ):
         if not request.website.has_ecommerce_access():
             return request.redirect(f"/web/login?redirect={request.httprequest.path}")
 
@@ -342,7 +368,10 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
         url = self._get_shop_path(category)
         keep = QueryURL(
-            url, **self._shop_get_query_url_kwargs(search, min_price, max_price, **post)
+            url,
+            **self._shop_get_query_url_kwargs(
+                search, min_price, max_price, on_sale=on_sale, in_stock=in_stock, **post
+            ),
         )
 
         # Check if we need to refresh the cached pricelist
@@ -424,6 +453,54 @@ class WebsiteSale(payment_portal.PaymentPortal):
                     )
                     post["max_price"] = max_price
 
+        on_sale_active = on_sale == "1"
+        in_stock_active = in_stock == "1"
+
+        ribbon_sudo = request.env["product.ribbon"].sudo()
+        all_ribbons = ribbon_sudo.search_fetch([], ["name", "assign"])
+        auto_assign_ribbons = all_ribbons.filtered(lambda r: r.assign != "manual")
+        sale_ribbons = all_ribbons.filtered(lambda r: "sale" in r.name.lower())
+        out_of_stock_ribbons = all_ribbons.filtered(
+            lambda r: r.assign == "out_of_stock" or "out of stock" in r.name.lower()
+        )
+
+        pre_ribbon_products = search_product
+
+        if on_sale_active or in_stock_active:
+            search_domain = [("id", "in", search_product.ids)]
+            ProductTemplate = request.env["product.template"].sudo()
+            on_sale_tmpl_ids = (
+                set(
+                    ProductTemplate.search(
+                        search_domain + [("website_ribbon_id", "in", sale_ribbons.ids)]
+                    ).ids
+                )
+                if on_sale_active and sale_ribbons
+                else set()
+            )
+            if in_stock_active:
+                sold_out_tmpl_ids = {p.id for p in search_product.sudo() if p._is_sold_out()}
+                manually_ribboned_out_of_stock_ids = (
+                    set(
+                        ProductTemplate.search(
+                            search_domain + [("website_ribbon_id", "in", out_of_stock_ribbons.ids)]
+                        ).ids
+                    )
+                    if out_of_stock_ribbons
+                    else set()
+                )
+                out_of_stock_tmpl_ids = sold_out_tmpl_ids | manually_ribboned_out_of_stock_ids
+            else:
+                out_of_stock_tmpl_ids = set()
+
+            def _passes_ribbon_filter(product):
+                if on_sale_active and product.id not in on_sale_tmpl_ids:
+                    return False
+                return not in_stock_active or product.id not in out_of_stock_tmpl_ids
+
+            search_product = search_product.filtered(_passes_ribbon_filter)
+            product_count = len(search_product)
+
         ProductTag = request.env["product.tag"]
         if filter_by_tags_enabled and search_product:
             all_tags = ProductTag.search_fetch(
@@ -472,14 +549,29 @@ class WebsiteSale(payment_portal.PaymentPortal):
         else:
             category_entries = categs
 
+        sale_ribbon_ids = set(sale_ribbons.ids)
+        out_of_stock_ribbon_ids = set(out_of_stock_ribbons.ids)
+
         # products for current pager
 
         pager = website.pager(
             url=url, total=product_count, page=page, step=ppg, scope=5, url_args=post
         )
         offset = pager["offset"]
-        products = search_product[offset : offset + ppg].with_prefetch()
+        products = search_product[offset : offset + ppg]
         products.fetch()
+
+        has_on_sale_ribbon = on_sale_active or any(
+            p.website_ribbon_id.id in sale_ribbon_ids for p in pre_ribbon_products
+        )
+        has_in_stock_ribbon = (
+            in_stock_active
+            or any(p.website_ribbon_id.id in out_of_stock_ribbon_ids for p in pre_ribbon_products)
+            or (
+                bool(out_of_stock_ribbon_ids)
+                and any(p._is_sold_out() for p in pre_ribbon_products.sudo())
+            )
+        )
 
         # map each product to its variant, and prefetch the variants
         Product = request.env["product.product"]
@@ -524,10 +616,11 @@ class WebsiteSale(payment_portal.PaymentPortal):
         )
 
         values = {
-            "auto_assign_ribbons": self
-            .env["product.ribbon"]
-            .sudo()
-            .search([("assign", "!=", "manual")]),
+            "auto_assign_ribbons": auto_assign_ribbons,
+            "has_on_sale_ribbon": has_on_sale_ribbon,
+            "has_in_stock_ribbon": has_in_stock_ribbon,
+            "on_sale_active": on_sale_active,
+            "in_stock_active": in_stock_active,
             "search": fuzzy_search_term or search,
             "original_search": fuzzy_search_term and search,
             "order": post.get("order", ""),
