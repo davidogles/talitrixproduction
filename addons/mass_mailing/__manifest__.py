@@ -155,6 +155,8 @@
         ],
         'web.assets_backend': [
             'mass_mailing/static/src/components/**/*',
+            'mass_mailing/static/src/builder/components/mass_mailing_builder_select_label.xml',
+            'mass_mailing/static/src/builder/components/mass_mailing_builder_select_label.scss',
             'mass_mailing/static/src/views/mailing_preview_form_view.js',
             'mass_mailing/static/src/editor/**/*',
             'mass_mailing/static/src/fields/**/*',
