@@ -57,6 +57,16 @@ class PosSelfOrderController(http.Controller):
                 'res.partner': existing_partner.read(['id'], load=False),
             }
 
+        linked_partner = self.env['res.partner'].sudo().search([
+            *self.env['res.partner']._check_company_domain(pos_config.company_id),
+            ('email', '=', email),
+            ('active', '=', True),
+        ], limit=1) if email else False
+        if linked_partner:
+            return {
+                'res.partner': linked_partner.read(['id'], load=False),
+            }
+
         state_id = pos_config.env['res.country.state'].browse(int(state_id)) if state_id else False
         country_id = pos_config.env['res.country'].browse(int(country_id))
         partner_sudo = request.env['res.partner'].sudo().create({
