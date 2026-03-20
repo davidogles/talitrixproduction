@@ -28,3 +28,5 @@ from . import test_res_config_settings
 from . import test_pos_product_variants
 from . import test_generic_localization
 from . import test_order_receipt
+from . import test_pos_accounting
+from . import test_pos_accounting_http
