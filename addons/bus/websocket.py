@@ -741,6 +741,11 @@ class Websocket:
                         LifecycleEvent(event_type).name,
                         exc_info=True
                     )
+                finally:
+                    # retrying leave the cursor in a closing state, since we
+                    # continue to use it, we must reset it
+                    cr._closing = False
+                    cr.rollback()
 
     def _assert_session_validity(self):
         """Ensure the current session exists and validate it using
