@@ -1,5 +1,6 @@
 import { DYNAMIC_FIELD_PLUGINS } from "@html_editor/backend/dynamic_field/dynamic_field_plugin";
 import { isEmpty } from "@html_editor/utils/dom_info";
+import { AttachmentLinksListenerPlugin } from "@mail/editor/plugins/attachment_links_listener/attachment_links_listener_plugin";
 import { registry } from "@web/core/registry";
 import { useBus } from "@web/core/utils/hooks";
 import { HtmlMailField, htmlMailField } from "../html_mail_field/html_mail_field";
@@ -44,6 +45,7 @@ export class HtmlComposerMessageField extends HtmlMailField {
             ...config.Plugins.filter((plugin) => !["video"].includes(plugin.id)),
             DisableBannerCommandsPlugin,
             MailFullComposerSuggestionPlugin,
+            AttachmentLinksListenerPlugin,
         ];
         if (this.props.record.data.composition_comment_option === "reply_all") {
             config.Plugins.push(ContentExpandablePlugin);
@@ -53,7 +55,7 @@ export class HtmlComposerMessageField extends HtmlMailField {
                 (plugin) => !DYNAMIC_FIELD_PLUGINS.includes(plugin)
             );
         }
-        config.onAttachmentChange = (attachment) => {
+        config.onAttachmentChange = async (attachment) => {
             // This only needs to happen for the composer for now
             if (
                 !(
@@ -63,7 +65,13 @@ export class HtmlComposerMessageField extends HtmlMailField {
             ) {
                 return;
             }
+            // We commit here to avoid flickering of attachment_links field when adding a file through the editor.
+            await this.commitChanges();
             this.props.record.data.attachment_ids.linkTo(attachment.id, attachment);
+        };
+        config.onAttachmentLinksChange = async () => {
+            // We commit also when links are added as onAttachmentChange is not called when cutting + pasting links.
+            await this.commitChanges();
         };
         config.thread = this.env.services["mail.store"]?.["mail.thread"].get({
             model: this.props.record.data.model,
