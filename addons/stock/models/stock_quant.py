@@ -1317,8 +1317,24 @@ class StockQuant(models.Model):
         if not self.env['ir.config_parameter'].sudo().get_param('stock.skip_quant_tasks'):
             self._quant_tasks()
         ctx = dict(self.env.context or {})
+        if not domain:
+            domain = []
+        domain += [('product_id.company_id', 'in', ctx.get('allowed_company_ids', []) + [False])]
         ctx['inventory_report_mode'] = True
         ctx.pop('group_by', None)
+        action = {
+            'name': _('Locations'),
+            'view_mode': 'list,form',
+            'res_model': 'stock.quant',
+            'type': 'ir.actions.act_window',
+            'context': ctx,
+            'domain': domain,
+            'help': """
+                <p class="o_view_nocontent_empty_folder">{}</p>
+                <p>{}</p>
+                """.format(_('No Stock On Hand'),
+                           _('This analysis gives you an overview of the current stock level of your products.')),
+        }
 
         action = self.env['ir.actions.act_window']._for_xml_id('stock.stock_quant_action')
 
