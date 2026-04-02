@@ -13,9 +13,19 @@ class AccountEdiXmlUBLMyInvoisMY(models.AbstractModel):
     # CRUD, inherited methods
     # -----------------------
 
+<<<<<<< 47deb9f13627a26d6a3179399bd965f639fde436
     def _add_myinvois_document_monetary_total_vals(self, vals):
         super()._add_myinvois_document_monetary_total_vals(vals)
+||||||| 3b91156a4c71d086eaadba665fa827f1b6f0a921
+    def _add_invoice_config_vals(self, vals):
+        super()._add_invoice_config_vals(vals)
+        invoice = vals['invoice']
+=======
+    def _add_invoice_config_vals(self, vals):
+        super()._add_invoice_config_vals(vals)
+>>>>>>> 47674b56bab64933e8fe22c9e00a93a16cdf1b88
 
+<<<<<<< 47deb9f13627a26d6a3179399bd965f639fde436
         myinvois_document = vals["myinvois_document"]
         if myinvois_document.pos_order_ids:
             # Add the total amount paid.
@@ -23,6 +33,152 @@ class AccountEdiXmlUBLMyInvoisMY(models.AbstractModel):
                 'total_paid_amount': sum(order.amount_paid / order.currency_rate for order in myinvois_document.pos_order_ids),
                 'total_paid_amount_currency': sum(myinvois_document.pos_order_ids.mapped('amount_paid')),
             })
+||||||| 3b91156a4c71d086eaadba665fa827f1b6f0a921
+        # Support the unlikely case where we invoice a refund of an order included in a consolidated invoice.
+        consolidated_invoice = self._is_consolidated_invoice_refund(invoice)
+        if consolidated_invoice:
+            # We need to match the customer, so we change it to the same as the consolidated invoice (General Public)
+            general_public = self.env["res.partner"].search(
+                domain=[
+                    *self.env['res.partner']._check_company_domain(invoice.company_id),
+                    '|',
+                    ('vat', '=', 'EI00000000010'),
+                    ('l10n_my_edi_malaysian_tin', '=', 'EI00000000010'),
+                ],
+                limit=1,
+            )
+            if general_public:
+                vals['customer'] = general_public
+                vals['partner_shipping'] = general_public
+
+    def _add_invoice_header_nodes(self, document_node, vals):
+        super()._add_invoice_header_nodes(document_node, vals)
+        invoice = vals['invoice']
+        consolidated_invoice = self._is_consolidated_invoice_refund(invoice)
+        if consolidated_invoice:
+            document_node['cac:BillingReference'] = {
+                'cac:InvoiceDocumentReference': {
+                    'cbc:ID': {'_text': consolidated_invoice.name},
+                    'cbc:UUID': {'_text': consolidated_invoice.myinvois_external_uuid},
+                }
+            }
+
+    def _add_invoice_line_item_nodes(self, line_node, vals):
+        # EXTENDS 'account_edi_ubl_cii'
+        super()._add_invoice_line_item_nodes(line_node, vals)
+        # When the invoice is sent for the general public (refunding an order in a consolidated invoice/...) the item code
+        # must be fixed to 004 (consolidated invoice) even if the product has something else set.
+        if vals['customer']._l10n_my_edi_get_tin_for_myinvois() == 'EI00000000010' or self._is_consolidated_invoice_refund(vals['invoice']):
+            line_node["cac:Item"]["cac:CommodityClassification"] = {
+                'cbc:ItemClassificationCode': {
+                    '_text': '004',
+                    'listID': 'CLASS',
+                }
+            }
+        return vals
+
+    def _export_invoice_constraints(self, invoice, vals):
+        # EXTENDS 'l10n_my_edi'
+        constraints = super()._export_invoice_constraints(invoice, vals)
+        if all(line_val['cac:Item']['cac:CommodityClassification']['cbc:ItemClassificationCode']['_text'] == '004' for line_val in vals['document_node']['cac:InvoiceLine']):
+            for base_line in vals['base_lines']:
+                # Ignore classification code errors if invoicing to the general public; the code is fixed.
+                if f"myinvois_{base_line['record'].id}_class_code_required" in constraints:
+                    del constraints[f"myinvois_{base_line['record'].id}_class_code_required"]
+                if f"myinvois_{base_line['record'].id}_class_code_required_line" in constraints:
+                    del constraints[f"myinvois_{base_line['record'].id}_class_code_required_line"]
+            # consolidated invoices must use a specific customer VAT number.
+            customer_vat = vals['document_node']['cac:AccountingCustomerParty']['cac:Party']['cac:PartyIdentification'][0]['cbc:ID']['_text']
+            if customer_vat != 'EI00000000010':
+                self._l10n_my_edi_make_validation_error(constraints, 'missing_general_public', vals['customer'].id, vals['customer'].name)
+
+        return constraints
+=======
+        # Support the unlikely case where we invoice a refund of an order included in a consolidated invoice.
+        invoice = vals['invoice']
+        consolidated_invoice = self._is_consolidated_invoice_refund(invoice)
+        if consolidated_invoice:
+            # We need to match the customer, so we change it to the same as the consolidated invoice (General Public)
+            general_public = self.env["res.partner"].search(
+                domain=[
+                    *self.env['res.partner']._check_company_domain(invoice.company_id),
+                    '|',
+                    ('vat', '=', 'EI00000000010'),
+                    ('l10n_my_edi_malaysian_tin', '=', 'EI00000000010'),
+                ],
+                limit=1,
+            )
+            if general_public:
+                vals['customer'] = general_public
+                vals['partner_shipping'] = general_public
+
+    def _add_invoice_payment_terms_nodes(self, document_node, vals):
+        super()._add_invoice_payment_terms_nodes(document_node, vals)
+        invoice = vals['invoice']
+        # For individual POS e-invoices, the prepaid amount must be 0.
+        # POS orders are paid immediately at the point of sale, MyInvois requires
+        # the PayableAmount to reflect the full invoice amount (not reduced by prepayment).
+        if invoice.pos_order_ids:
+            document_node['cac:PrepaidPayment'] = {
+                'cbc:PaidAmount': {
+                    '_text': self.format_float(0.0, vals['currency_dp']),
+                    'currencyID': vals['currency_name'],
+                }
+            }
+
+    def _add_invoice_monetary_total_nodes(self, document_node, vals):
+        super()._add_invoice_monetary_total_nodes(document_node, vals)
+        invoice = vals['invoice']
+        if invoice.pos_order_ids:
+            monetary_total_tag = self._get_tags_for_document_type(vals)['monetary_total']
+            document_node[monetary_total_tag]['cbc:PayableAmount'] = {
+                '_text': self.format_float(invoice.amount_total, vals['currency_dp']),
+                'currencyID': vals['currency_name'],
+            }
+
+    def _add_invoice_header_nodes(self, document_node, vals):
+        super()._add_invoice_header_nodes(document_node, vals)
+        invoice = vals['invoice']
+        consolidated_invoice = self._is_consolidated_invoice_refund(invoice)
+        if consolidated_invoice:
+            document_node['cac:BillingReference'] = {
+                'cac:InvoiceDocumentReference': {
+                    'cbc:ID': {'_text': consolidated_invoice.name},
+                    'cbc:UUID': {'_text': consolidated_invoice.myinvois_external_uuid},
+                }
+            }
+
+    def _add_invoice_line_item_nodes(self, line_node, vals):
+        # EXTENDS 'account_edi_ubl_cii'
+        super()._add_invoice_line_item_nodes(line_node, vals)
+        # When the invoice is sent for the general public (refunding an order in a consolidated invoice/...) the item code
+        # must be fixed to 004 (consolidated invoice) even if the product has something else set.
+        if vals['customer']._l10n_my_edi_get_tin_for_myinvois() == 'EI00000000010' or self._is_consolidated_invoice_refund(vals['invoice']):
+            line_node["cac:Item"]["cac:CommodityClassification"] = {
+                'cbc:ItemClassificationCode': {
+                    '_text': '004',
+                    'listID': 'CLASS',
+                }
+            }
+        return vals
+
+    def _export_invoice_constraints(self, invoice, vals):
+        # EXTENDS 'l10n_my_edi'
+        constraints = super()._export_invoice_constraints(invoice, vals)
+        if all(line_val['cac:Item']['cac:CommodityClassification']['cbc:ItemClassificationCode']['_text'] == '004' for line_val in vals['document_node']['cac:InvoiceLine']):
+            for base_line in vals['base_lines']:
+                # Ignore classification code errors if invoicing to the general public; the code is fixed.
+                if f"myinvois_{base_line['record'].id}_class_code_required" in constraints:
+                    del constraints[f"myinvois_{base_line['record'].id}_class_code_required"]
+                if f"myinvois_{base_line['record'].id}_class_code_required_line" in constraints:
+                    del constraints[f"myinvois_{base_line['record'].id}_class_code_required_line"]
+            # consolidated invoices must use a specific customer VAT number.
+            customer_vat = vals['document_node']['cac:AccountingCustomerParty']['cac:Party']['cac:PartyIdentification'][0]['cbc:ID']['_text']
+            if customer_vat != 'EI00000000010':
+                self._l10n_my_edi_make_validation_error(constraints, 'missing_general_public', vals['customer'].id, vals['customer'].name)
+
+        return constraints
+>>>>>>> 47674b56bab64933e8fe22c9e00a93a16cdf1b88
 
     @api.model
     def _l10n_my_edi_get_refund_details(self, invoice):
