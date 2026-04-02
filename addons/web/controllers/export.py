@@ -17,6 +17,7 @@ from odoo.http import content_disposition, request
 from odoo.tools import lazy_property, osutil
 from odoo.tools.misc import xlsxwriter
 
+EXPORT_BATCH_SIZE = 10000
 
 _logger = logging.getLogger(__name__)
 
@@ -582,7 +583,17 @@ class ExportFormat(object):
         else:
             records = Model.browse(ids) if ids else Model.search(domain, offset=0, limit=False, order=False)
 
-            export_data = records.export_data(field_names).get('datas', [])
+            all_rows = []
+            records_to_batch = records
+            fnames = [f for f in field_names if not "/" in f]
+            while records_to_batch:
+                batch = records_to_batch[:EXPORT_BATCH_SIZE]
+                export_data = batch.export_data(field_names).get('datas', [])
+                all_rows.extend(export_data)
+
+                records_to_batch = records_to_batch[EXPORT_BATCH_SIZE:]
+                batch.invalidate_recordset(fnames)
+
             response_data = self.from_data(fields, columns_headers, export_data)
 
         _logger.info(
