@@ -456,6 +456,9 @@ class IrUiView(models.Model):
             values = {}
         if 'main_object' not in values:
             values['main_object'] = view
+        website = self.website_id
+        if website and not values.get('structured_data'):
+            values['structured_data'] = website._to_structured_data()
         return super()._render_template(template, values=values)
 
     @api.model
