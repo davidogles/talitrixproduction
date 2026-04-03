@@ -29,6 +29,7 @@ export class DeviceSelect extends Component {
         super.setup();
         this.store = useService("mail.store");
         this.notification = useService("notification");
+        this.ui = useService("ui");
         this.state = useState({
             userDevices: [],
             selectedDevice: undefined,
