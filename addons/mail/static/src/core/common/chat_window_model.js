@@ -86,9 +86,13 @@ export class ChatWindow extends Record {
             this.actionsDisabled = false;
             return;
         }
-        await this._onBeforeClose();
-        if (this.exists()) {
-            this.close(options);
+        try {
+            await this._onBeforeClose();
+            if (this.exists()) {
+                this.close(options);
+            }
+        } catch (error) {
+            return error;
         }
     }
 
