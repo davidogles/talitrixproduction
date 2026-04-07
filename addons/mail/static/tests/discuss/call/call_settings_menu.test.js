@@ -5,11 +5,11 @@ import {
     editInput,
     openDiscuss,
     patchUiSize,
+    setIndexedDB,
     SIZES,
     start,
     startServer,
 } from "@mail/../tests/mail_test_helpers";
-import { parseRawValue, toRawValue } from "@mail/utils/common/local_storage";
 import { Settings } from "@mail/core/common/settings_model";
 import { makeRecordFieldLocalId } from "@mail/model/misc";
 import { describe, keyDown, test, expect } from "@odoo/hoot";
@@ -17,6 +17,7 @@ import { patchWithCleanup } from "@web/../tests/web_test_helpers";
 
 import { browser } from "@web/core/browser/browser";
 import { isBrowserChrome } from "@web/core/browser/feature_detection";
+import { IndexedDB } from "@web/core/utils/indexed_db";
 
 describe.current.tags("desktop");
 defineMailModels();
@@ -124,13 +125,13 @@ test("local storage for call settings", async () => {
         Settings.localId(),
         "backgroundBlurAmount"
     );
-    localStorage.setItem(backgroundBlurAmountKey, toRawValue(3));
+    await setIndexedDB("Settings", backgroundBlurAmountKey, 3);
     const edgeBlurAmountKey = makeRecordFieldLocalId(Settings.localId(), "edgeBlurAmount");
-    localStorage.setItem(edgeBlurAmountKey, toRawValue(5));
+    await setIndexedDB("Settings", edgeBlurAmountKey, 5);
     const showOnlyVideoKey = makeRecordFieldLocalId(Settings.localId(), "showOnlyVideo");
-    localStorage.setItem(showOnlyVideoKey, toRawValue(true));
+    await setIndexedDB("Settings", showOnlyVideoKey, true);
     const useBlurLocalStorageKey = makeRecordFieldLocalId(Settings.localId(), "useBlur");
-    localStorage.setItem(useBlurLocalStorageKey, toRawValue(true));
+    await setIndexedDB("Settings", useBlurLocalStorageKey, true);
     const voiceActivationThresholdKey = makeRecordFieldLocalId(
         Settings.localId(),
         "voiceActivationThreshold"
@@ -141,18 +142,18 @@ test("local storage for call settings", async () => {
         showOnlyVideoKey,
         voiceActivationThresholdKey,
     ];
-    patchWithCleanup(localStorage, {
-        setItem(key, value) {
+    patchWithCleanup(IndexedDB, {
+        write(table, key, value) {
             if (callSettingsKeys.includes(key)) {
-                expect.step(`${key}: ${parseRawValue(value).value}`);
+                expect.step(`${key}: ${value}`);
             }
-            return super.setItem(key, value);
+            return super.write(table, key, value);
         },
-        removeItem(key) {
+        delete(table, key) {
             if (callSettingsKeys.includes(key)) {
                 expect.step(`${key}: removed`);
             }
-            return super.removeItem(key);
+            return super.delete(table, key);
         },
     });
     patchUiSize({ size: SIZES.SM });
