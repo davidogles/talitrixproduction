@@ -46,7 +46,7 @@ class CardCampaign(models.Model):
         precompute=True, readonly=True, required=True, store=True,
     )
 
-    post_suggestion = fields.Text(help="Description below the card and default text when sharing on X")
+    post_suggestion = fields.Text(help="Description below the card and default text when sharing on X and LinkedIn")
     preview_record_ref = fields.Reference(string="Preview On", selection="_get_model_selection", required=True)
     tag_ids = fields.Many2many('card.campaign.tag', string='Tags')
     target_url = fields.Char(

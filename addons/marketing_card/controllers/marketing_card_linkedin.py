@@ -20,7 +20,9 @@ class MarketingCardLinkedinController(Controller):
             )
         except UserError:
             # if there's an error we can just let people share "normally", using opengraph
-            url = f'https://www.linkedin.com/sharing/share-offsite/?url={quote(card._get_redirect_url())}'
+            url = f'https://www.linkedin.com/sharing/share-offsite/?shareActive=true&url={quote(card._get_redirect_url())}'
+            if post_suggestion := card.sudo().campaign_id.post_suggestion:
+                url += f'&text={quote(post_suggestion)}'
 
         return request.redirect(url, local=False)
 
