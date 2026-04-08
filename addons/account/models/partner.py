@@ -888,23 +888,27 @@ class ResPartner(models.Model):
         if not vat:
             return None
 
-        # Sometimes, the vat is specified with some whitespaces or dots.
-        normalized_vat = vat.replace(' ', '').replace('.', '')
-        country_prefix = re.match('^[a-zA-Z]{2}|^', vat).group()
+        def strip(v):
+            return re.sub(r'\W+', '', v) if v else v
+
+        normalized_vat = strip(vat)
+        prefix_match = re.match(r'^([a-zA-Z]{2,3})', normalized_vat)
+        country_prefix = prefix_match.group(1) if prefix_match else ''
+        prefix_len = len(country_prefix)
 
         partner = self.env['res.partner'].search(extra_domain + [('vat', 'in', (normalized_vat, vat))], limit=2)
 
         # Try to remove the country code prefix from the vat.
         if not partner and country_prefix:
             partner = self.env['res.partner'].search(extra_domain + [
-                ('vat', 'in', (normalized_vat[2:], vat[2:])),
-                ('country_id.code', '=', country_prefix.upper()),
+                ('vat', 'in', (normalized_vat[prefix_len:], vat[prefix_len:])),
+                ('country_id.code', '=', country_prefix[:2].upper()), # ISO codes are always 2 chars
             ], limit=2)
 
             # The country could be not specified on the partner.
             if not partner:
                 partner = self.env['res.partner'].search(extra_domain + [
-                    ('vat', 'in', (normalized_vat[2:], vat[2:])),
+                    ('vat', 'in', (normalized_vat[prefix_len:], vat[prefix_len:])),
                     ('country_id', '=', False),
                 ], limit=2)
 
@@ -912,21 +916,19 @@ class ResPartner(models.Model):
         # beginning.
         if not partner:
             try:
-                vat_only_numeric = str(int(re.sub(r'^\D{2}', '', normalized_vat) or 0))
+                # Strip all non-digits to get the core number
+                vat_only_numeric = re.sub(r'\D', '', normalized_vat)
             except ValueError:
                 vat_only_numeric = None
 
             if vat_only_numeric:
-                if country_prefix:
-                    vat_prefix_regex = f'({country_prefix})?'
-                else:
-                    vat_prefix_regex = '([A-z]{2})?'
                 Partner = self.env['res.partner']
+                Partner.flush_model(['vat', 'active', 'company_id'])
                 query = Partner._search(extra_domain + [('active', '=', True)], limit=2)
                 query.add_where(SQL(
-                    "%s ~ %s",
+                    "regexp_replace(upper(%s), '[^A-Z0-9]', '', 'g') ~ %s",
                     Partner._field_to_sql(Partner._table, 'vat'),
-                    f'^{vat_prefix_regex}0*{vat_only_numeric}$',
+                    f'^({country_prefix})?0*{vat_only_numeric}.*$'
                 ))
                 partner_row = list(query)
                 if partner_row and len(partner_row) == 1:
