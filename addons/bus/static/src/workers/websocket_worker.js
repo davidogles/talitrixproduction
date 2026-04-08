@@ -375,7 +375,7 @@ export class WebsocketWorker {
         if (lastNotificationId > this.lastNotificationId) {
             this.lastNotificationId = lastNotificationId;
         }
-        this.broadcast("BUS:NOTIFICATION", notifications);
+        this.broadcast("BUS:NOTIFICATION", newNotifications);
     }
 
     async _logDebug(title, ...args) {
