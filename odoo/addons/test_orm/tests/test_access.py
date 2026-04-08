@@ -1,3 +1,4 @@
+from collections import defaultdict
 from contextlib import contextmanager
 import re
 
@@ -316,3 +317,14 @@ class TestAccess(TransactionCase):
                 r"If you really"
             ):
                 self.records.check_access('read')
+
+    def test_accesses(self):
+        groups = self.env['ir.access']._read_group(
+            [('active', '=', True)], groupby=['model_id'], aggregates=['id:count'],
+        )
+        distribution = defaultdict(int)
+        for _, count in groups:
+            distribution[count] += 1
+
+        table = "\n".join(f"{key} access records: {val} models" for key, val in sorted(distribution.items()))
+        self.fail(f"Access count distribution:\n{table}")
