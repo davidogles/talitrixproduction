@@ -15,12 +15,15 @@ from odoo.addons.html_editor.controllers.main import HTML_Editor
 
 logger = logging.getLogger(__name__)
 
+UNSPLASH_APP_ID_ICP = 'unsplash.app_id'
+UNSPLASH_ACCESS_KEY_ICP = 'unsplash.access_key'
+
 
 class Web_Unsplash(http.Controller):
 
     def _get_access_key(self):
         """ Use this method to get the key, needed for internal reason """
-        return request.env['ir.config_parameter'].sudo().get_str('unsplash.access_key')
+        return request.env['ir.config_parameter'].sudo().get_str(UNSPLASH_ACCESS_KEY_ICP)
 
     def _notify_download(self, url):
         ''' Notifies Unsplash from an image download. (API requirement)
@@ -126,29 +129,16 @@ class Web_Unsplash(http.Controller):
 
     @http.route("/web_unsplash/fetch_images", type='jsonrpc', auth="user")
     def fetch_unsplash_images(self, **post):
-        access_key = self._get_access_key()
-        app_id = self.get_unsplash_app_id()
-        if not access_key or not app_id:
-            if not request.env.user._can_manage_unsplash_settings():
-                return {'error': 'no_access'}
-            return {'error': 'key_not_found'}
-        post['client_id'] = access_key
-        response = requests.get('https://api.unsplash.com/search/photos/', params=url_encode(post))
-        if response.status_code == requests.codes.ok:
-            return response.json()
-        else:
-            if not request.env.user._can_manage_unsplash_settings():
-                return {'error': 'no_access'}
-            return {'error': response.status_code}
+        return request.env['ir.attachment']._fetch_unsplash_images(**post)
 
     @http.route("/web_unsplash/get_app_id", type='jsonrpc', auth="public")
     def get_unsplash_app_id(self, **post):
-        return request.env['ir.config_parameter'].sudo().get_str('unsplash.app_id')
+        return request.env['ir.config_parameter'].sudo().get_str(UNSPLASH_APP_ID_ICP)
 
     @http.route("/web_unsplash/save_unsplash", type='jsonrpc', auth="user")
     def save_unsplash(self, **post):
         if request.env.user._can_manage_unsplash_settings():
-            request.env['ir.config_parameter'].sudo().set_str('unsplash.app_id', post.get('appId'))
-            request.env['ir.config_parameter'].sudo().set_str('unsplash.access_key', post.get('key'))
+            request.env['ir.config_parameter'].sudo().set_str(UNSPLASH_APP_ID_ICP, post.get('appId'))
+            request.env['ir.config_parameter'].sudo().set_str(UNSPLASH_ACCESS_KEY_ICP, post.get('key'))
             return True
         raise werkzeug.exceptions.NotFound()
