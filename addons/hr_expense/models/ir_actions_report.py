@@ -1,54 +1,75 @@
 import io
-from odoo import models, _
-from odoo.tools import pdf
-from odoo.tools.pdf import OdooPdfFileReader, OdooPdfFileWriter, PdfReadError, DependencyError
-
+from PIL import Image
+from odoo import models
+from odoo.tools.pdf import OdooPdfFileReader, OdooPdfFileWriter
 
 class IrActionsReport(models.Model):
     _inherit = 'ir.actions.report'
 
     def _render_qweb_pdf_prepare_streams(self, report_ref, data, res_ids=None):
-        # OVERRIDE
-        res = super()._render_qweb_pdf_prepare_streams(report_ref, data, res_ids)
-        if not res_ids:
-            return res
         report = self._get_report(report_ref)
-        if report.report_name == 'hr_expense.report_expense':
-            for expense in self.env['hr.expense'].browse(res_ids):
-                # Will contains the expense
-                stream_list = []
-                stream = res[expense.id]['stream']
-                stream_list.append(stream)
-                attachments = self.env['ir.attachment'].search([('res_id', 'in', expense.ids), ('res_model', '=', 'hr.expense')])
-                expense_report = OdooPdfFileReader(stream, strict=False)
-                output_pdf = OdooPdfFileWriter()
-                output_pdf.append_pages_from_reader(expense_report)
-                for attachment in self._prepare_local_attachments(attachments):
+
+        if not res_ids or report.report_name != 'hr_expense.report_expense':
+            return super()._render_qweb_pdf_prepare_streams(report_ref, data, res_ids)
+
+        expenses = self.env['hr.expense'].browse(res_ids)
+        output_pdf = OdooPdfFileWriter()
+        streams_to_close = []
+
+        html = self._render_qweb_html('hr_expense.report_expense_summary', res_ids, data=data)[0]
+        bodies, _, header, footer, spec = self._prepare_html(html)
+        summary_pdf_content = self._run_wkhtmltopdf(
+            bodies,
+            header=header,
+            footer=footer,
+            landscape=spec.get('landscape'),
+            specific_paperformat_args=spec,
+            set_viewport_size=spec.get('set_viewport_size'),
+        )
+        summary_stream = io.BytesIO(summary_pdf_content)
+        output_pdf.append_pages_from_reader(OdooPdfFileReader(summary_stream, strict=False))
+        streams_to_close.append(summary_stream)
+
+        attachments_by_expense = {
+            res_id: attachments
+            for res_id, attachments in self.env['ir.attachment']._read_group(
+                domain=[('res_id', 'in', expenses.ids), ('res_model', '=', 'hr.expense')],
+                groupby=['res_id'],
+                aggregates=['id:recordset'],
+            )
+        }
+
+        for expense in expenses:
+            attachments = attachments_by_expense.get(expense.id, self.env['ir.attachment'])
+
+            for attachment in self._prepare_local_attachments(attachments):
+                try:
                     if attachment.mimetype == 'application/pdf':
-                        attachment_stream = pdf.to_pdf_stream(attachment)
+                        attachment_stream = io.BytesIO(attachment.raw)
+                    elif attachment.mimetype.startswith('image/'):
+                        img = Image.open(io.BytesIO(attachment.raw))
+                        attachment_stream = io.BytesIO()
+                        img.convert('RGB').save(attachment_stream, format='PDF')
                     else:
-                        # In case the attachment is not a pdf we will create a new PDF from the template "report_expense_img"
-                        # And then append to the stream. By doing so, the attachment is put on a new page with the name of the expense
-                        # associated to the attachment
-                        data['attachment'] = attachment
-                        attachment_prep_stream = self._render_qweb_pdf_prepare_streams('hr_expense.report_expense_img', data, res_ids=res_ids)
-                        attachment_stream = attachment_prep_stream[expense.id]['stream']
-                    attachment_reader = OdooPdfFileReader(attachment_stream, strict=False)
-                    try:
-                        output_pdf.append_pages_from_reader(attachment_reader)
-                    except (PdfReadError, DependencyError) as e:
-                        expense._message_log(body=_(
-                            "The attachment (%(attachment_name)s) has not been added to the report due to the following error: '%(error)s'",
-                            attachment_name=attachment.name,
-                            error=e
-                        ))
                         continue
-                    stream_list.append(attachment_stream)
 
-                new_pdf_stream = io.BytesIO()
-                output_pdf.write(new_pdf_stream)
-                res[expense.id]['stream'] = new_pdf_stream
+                    attachment_stream.seek(0)
+                    output_pdf.append_pages_from_reader(OdooPdfFileReader(attachment_stream, strict=False))
+                    streams_to_close.append(attachment_stream)
+                except Exception as e:
+                    expense._message_log(body=self.env._(
+                        "The attachment (%(attachment_name)s) has not been added to the report due to: '%(error)s'",
+                        attachment_name=attachment.name,
+                        error=e,
+                    ))
 
-                for stream in stream_list:
-                    stream.close()
+        new_pdf_stream = io.BytesIO()
+        output_pdf.write(new_pdf_stream)
+
+        res = {expense_id: {'stream': None} for expense_id in res_ids}
+        res[res_ids[0]]['stream'] = new_pdf_stream
+
+        for stream in streams_to_close:
+            stream.close()
+
         return res
