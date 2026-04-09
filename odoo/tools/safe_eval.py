@@ -43,7 +43,7 @@ from types import (
     NoneType,
     WrapperDescriptorType,
 )
-from weakref import WeakKeyDictionary
+from weakref import WeakKeyDictionary, WeakValueDictionary
 
 import werkzeug
 from psycopg2 import OperationalError
@@ -51,7 +51,7 @@ from psycopg2 import OperationalError
 import odoo.exceptions
 from .config import config
 from .func import lazy
-from .misc import OrderedSet
+from .misc import OrderedSet, freehash
 
 unsafe_eval = eval
 
@@ -566,45 +566,6 @@ Pre-wrapped modules are provided as attributes of `odoo.tools.safe_eval`.
 """)
     return d
 
-class wrap_module:
-    def __init__(self, module, attributes):
-        """Helper for wrapping a package/module to expose selected attributes
-
-        :param module: the actual package/module to wrap, as returned by ``import <module>``
-        :param iterable attributes: attributes to expose / whitelist. If a dict,
-                                    the keys are the attributes and the values
-                                    are used as an ``attributes`` in case the
-                                    corresponding item is a submodule
-        """
-        # builtin modules don't have a __file__ at all
-        modfile = getattr(module, '__file__', '(built-in)')
-        self._repr = f"<wrapped {module.__name__!r} ({modfile})>"
-        for attrib in attributes:
-            target = getattr(module, attrib)
-            if isinstance(target, types.ModuleType):
-                target = wrap_module(target, attributes[attrib])
-            setattr(self, attrib, target)
-
-    def __repr__(self):
-        return self._repr
-
-# dateutil submodules are lazy so need to import them for them to "exist"
-import dateutil
-mods = ['parser', 'relativedelta', 'rrule', 'tz']
-for mod in mods:
-    __import__('dateutil.%s' % mod)
-
-datetime = wrap_module(__import__('datetime'), ['date', 'datetime', 'time', 'timedelta', 'timezone', 'tzinfo', 'MAXYEAR', 'MINYEAR'])
-dateutil = wrap_module(dateutil, {
-    "tz": ["UTC", "tzutc"],
-    "parser": ["isoparse", "parse"],
-    "relativedelta": ["relativedelta", "MO", "TU", "WE", "TH", "FR", "SA", "SU"],
-    "rrule": ["rrule", "rruleset", "rrulestr", "YEARLY", "MONTHLY", "WEEKLY", "DAILY", "HOURLY", "MINUTELY", "SECONDLY", "MO", "TU", "WE", "TH", "FR", "SA", "SU"],
-})
-json = wrap_module(__import__('json'), ['loads', 'dumps'])
-time = wrap_module(__import__('time'), ['time', 'strptime', 'strftime', 'sleep'])
-dateutil.tz.gettz = zoneinfo.ZoneInfo
-
 
 # Runtime verification is performed using three objects:
 # - safe_transformer: modifies the code to use the `safe_call` function
@@ -904,8 +865,6 @@ class _SafeWhitelist:
         # iterators and generators
         enumerate, filter, map, range, reversed, zip,
         *_SafeChecker.MAPPINGS, *_SafeChecker.SEQUENCES,
-        # wrapped modules
-        wrap_module,
     ))
     TRUSTED_FUNCTIONS = frozenset((
         # math and numbers
@@ -1105,26 +1064,6 @@ def add_monitoring(code):
 def _initialize_safe_whitelist():
     # Custom functions
     safe_whitelist.add_function('odoo.tools.safe_eval.<evaluated_code>.*')
-    # Wrapped modules
-    safe_whitelist.add_class('datetime.date')
-    safe_whitelist.add_class('datetime.datetime')
-    safe_whitelist.add_class('datetime.time')
-    safe_whitelist.add_class('datetime.timedelta')
-    safe_whitelist.add_class('datetime.timezone')
-    safe_whitelist.add_class('datetime.tzinfo')
-    safe_whitelist.add_class('dateutil.tz.tz.tzutc')
-    safe_whitelist.add_function('dateutil.parser.isoparser.isoparser.isoparse')
-    safe_whitelist.add_function('dateutil.parser._parser.parse')
-    safe_whitelist.add_class('dateutil.relativedelta.relativedelta')
-    safe_whitelist.add_class('dateutil.rrule.rrule')
-    safe_whitelist.add_class('dateutil.rrule.rruleset')
-    safe_whitelist.add_instance('dateutil.rrule._rrulestr')
-    safe_whitelist.add_function('json.dumps')
-    safe_whitelist.add_function('json.loads')
-    safe_whitelist.add_function('time.time')
-    safe_whitelist.add_function('time.strptime')
-    safe_whitelist.add_function('time.strftime')
-    safe_whitelist.add_function('time.sleep')
     # Monkey patches
     safe_whitelist.add_class('odoo._monkeypatches.zoneinfo.ZoneInfo')
     safe_whitelist.add_function('odoo._monkeypatches.*')
@@ -1229,3 +1168,77 @@ def _initialize_safe_whitelist():
     safe_whitelist.add_instance('werkzeug.local.LocalProxy')
     safe_whitelist.add_function('werkzeug.datastructures.headers.Headers.get')
     safe_whitelist.add_function('werkzeug.datastructures.structures.TypeConversionDict.*')
+
+
+class wrap_module:
+
+    __register = WeakValueDictionary()
+
+    def __new__(cls, module, attribute):
+        hash_ = freehash((module, attribute))
+        try:
+            return cls.__register[hash_]
+        except KeyError:
+            instance = super().__new__(cls)
+            cls.__register[hash_] = instance
+            return instance
+
+    def __init__(self, module, attributes):
+        """Helper for wrapping a package/module to expose selected attributes
+
+        :param module: the actual package/module to wrap, as returned by ``import <module>``
+        :param iterable attributes: attributes to expose / whitelist. If a dict,
+                                    the keys are the attributes and the values
+                                    are used as an ``attributes`` in case the
+                                    corresponding item is a submodule
+        """
+        if hasattr(self, '_init'):
+            return
+        self._init = True
+
+        # builtin modules don't have a __file__ at all
+        modfile = getattr(module, '__file__', '(built-in)')
+        self._repr = f"<wrapped {module.__name__!r} ({modfile})>"
+        for attrib in attributes:
+            target = getattr(module, attrib)
+            if isinstance(target, types.ModuleType):
+                target = wrap_module(target, attributes[attrib])
+            setattr(self, attrib, target)
+
+            # automatically trust the attributes
+            if isinstance(target, (
+                FunctionType, MethodType, BuiltinMethodType,
+                MethodDescriptorType, MemberDescriptorType, GetSetDescriptorType,
+            )):
+                if target not in safe_whitelist.TRUSTED_FUNCTIONS:
+                    safe_whitelist.add_function(safe_whitelist.get_full_path(target))
+            elif isinstance(target, type):
+                if target not in safe_whitelist.TRUSTED_CLASSES:
+                    safe_whitelist.add_class(safe_whitelist.get_full_path(target))
+            else:
+                if type(target) not in safe_whitelist.TRUSTED_CLASSES:
+                    safe_whitelist.add_instance(safe_whitelist.get_full_path(type(target)))
+
+    def __repr__(self):
+        return self._repr
+
+
+safe_whitelist.TRUSTED_CLASSES |= {wrap_module}
+
+
+# dateutil submodules are lazy so need to import them for them to "exist"
+import dateutil  # noqa: E402
+mods = ['parser', 'relativedelta', 'rrule', 'tz']
+for mod in mods:
+    __import__('dateutil.%s' % mod)
+
+datetime = wrap_module(__import__('datetime'), ['date', 'datetime', 'time', 'timedelta', 'timezone', 'tzinfo', 'MAXYEAR', 'MINYEAR'])
+dateutil = wrap_module(dateutil, {
+    "tz": ["UTC", "tzutc"],
+    "parser": ["isoparse", "parse"],
+    "relativedelta": ["relativedelta", "MO", "TU", "WE", "TH", "FR", "SA", "SU"],
+    "rrule": ["rrule", "rruleset", "rrulestr", "YEARLY", "MONTHLY", "WEEKLY", "DAILY", "HOURLY", "MINUTELY", "SECONDLY", "MO", "TU", "WE", "TH", "FR", "SA", "SU"],
+})
+json = wrap_module(__import__('json'), ['loads', 'dumps'])
+time = wrap_module(__import__('time'), ['time', 'strptime', 'strftime', 'sleep'])
+dateutil.tz.gettz = zoneinfo.ZoneInfo
