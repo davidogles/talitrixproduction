@@ -171,6 +171,7 @@ class PosOrder(models.Model):
                 'ticket': payment_data.get('ticket'),
                 'transaction_id': payment_data.get('transaction_id'),
                 'uuid': payment_data.get('uuid'),
+                **self._get_extra_fields_data_for_payments(payment_data),
             }]
         return []
 
