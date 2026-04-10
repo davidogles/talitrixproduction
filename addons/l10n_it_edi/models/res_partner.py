@@ -84,7 +84,7 @@ class ResPartner(models.Model):
                     if not normalized_country:
                         normalized_country = 'IT'
                 # If the partner is from the EU, the country-code prefix of the VAT must be taken away
-                else:
+                elif normalized_vat[:2].isalpha():
                     if not normalized_country:
                         normalized_country = normalized_vat[:2].upper()
                     normalized_vat = normalized_vat[2:]
