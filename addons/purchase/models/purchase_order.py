@@ -1223,6 +1223,8 @@ class PurchaseOrder(models.Model):
         res = super()._get_product_catalog_order_data(products, **kwargs)
         for product in products:
             res[product.id] |= self._get_product_price_and_data(product)
+            available_uoms = product._get_available_uoms() | product.seller_ids.uom_id
+            res[product.id]['availableUoms'] = available_uoms.read(['name'])
         return res
 
     def _get_product_catalog_record_lines(self, product_ids, *, section_id=None, **kwargs):
@@ -1253,32 +1255,45 @@ class PurchaseOrder(models.Model):
         self.ensure_one()
         product_infos = {
             'price': product.standard_price,
-            'uomDisplayName': product.uom_id.display_name
+            'uomDisplayName': product.uom_id.display_name,
+            'uomId': product.uom_id.id,
         }
-        params = {'order_id': self}
-        # Check if there is a price and a minimum quantity for the order's vendor.
-        seller = product._select_seller(
-            partner_id=self.partner_id,
-            quantity=None,
-            date=self.date_order and self.date_order.date(),
-            uom_id=product.uom_id,
-            ordered_by='min_qty',
-            params=params
-        )
-        if seller:
+        # Select the same seller as _suggest_quantity to determine the UoM and minimum
+        # quantity that the PO form would default to.
+        date = self.date_order and self.date_order.date() or fields.Date.context_today(self)
+        suggest_seller = product.seller_ids.filtered(
+            lambda r: r.partner_id == self.partner_id
+                      and (not r.product_id or r.product_id == product)
+                      and (not r.date_start or r.date_start <= date)
+                      and (not r.date_end or r.date_end >= date)
+        ).sorted(key=lambda r: r.min_qty)[:1]
+        if suggest_seller:
+            suggested_uom = suggest_seller.uom_id
+            suggested_qty = suggest_seller.min_qty or 1.0
+            # Use _select_seller with the suggested qty/UoM to find the actual pricing
+            # seller, matching what _compute_selected_seller_id does on the PO line.
+            params = {'order_id': self}
+            seller = product._select_seller(
+                partner_id=self.partner_id,
+                quantity=suggested_qty,
+                date=date,
+                uom_id=suggested_uom,
+                params=params,
+            ) or suggest_seller
             product_uom = (seller.product_id or seller.product_tmpl_id).uom_id
             price = seller.price_discounted
             if seller.currency_id != self.currency_id:
                 price = seller.currency_id._convert(price, self.currency_id)
-            if seller.uom_id != product_uom:
-                # The discounted price is expressed in the product's UoM, not in the vendor
-                # price's UoM, so we need to convert it into to match the displayed UoM.
-                price = product_uom._compute_price(price, seller.uom_id)
-                product_infos.update(uomFactor=seller.uom_id.factor / product_uom.factor)
+            if suggested_uom != product_uom:
+                # The discounted price is expressed in the product's UoM, not in the
+                # suggested UoM, so we need to convert it to match the displayed UoM.
+                price = product_uom._compute_price(price, suggested_uom)
+                product_infos.update(uomFactor=suggested_uom.factor / product_uom.factor)
             product_infos.update(
                 price=price,
-                min_qty=seller.min_qty,
-                uomDisplayName=seller.uom_id.display_name,
+                min_qty=suggested_qty,
+                uomDisplayName=suggested_uom.display_name,
+                uomId=suggested_uom.id,
             )
 
         return product_infos
@@ -1346,13 +1361,14 @@ class PurchaseOrder(models.Model):
             line._update_date_planned(date)
 
     def _update_order_line_info(
-        self, product_id, quantity, *, section_id=False, child_field='order_line', **kwargs
+        self, product_id, quantity, *, section_id=False, child_field='order_line', uom_id=False, **kwargs
     ):
         """ Update purchase order line information for a given product or create
         a new one if none exists yet.
         :param int product_id: The product, as a `product.product` id.
         :param int quantity: The quantity selected in the catalog.
         :param int section_id: The id of section selected in the catalog.
+        :param int uom_id: The UoM selected in the catalog, as a `uom.uom` id.
         :return: The unit price of the product, based on the pricelist of the
                  purchase order and the quantity selected.
         :rtype: float
@@ -1363,6 +1379,16 @@ class PurchaseOrder(models.Model):
             and l.get_parent_section_line().id == section_id
         )
         if pol:
+            if uom_id and pol.uom_id.id != uom_id:
+                old_uom = pol.uom_id
+                pol.uom_id = uom_id
+                # For real records, _origin == self, so the compute method's
+                # _origin check always passes and skips price recomputation
+                # when there's no vendor pricelist. Convert the price manually.
+                if not pol.selected_seller_id:
+                    pol.price_unit = pol.technical_price_unit = old_uom._compute_price(
+                        pol.price_unit, pol.uom_id
+                    )
             if quantity != 0:
                 pol.product_qty = quantity
             elif self.state in ['draft', 'sent']:
@@ -1372,20 +1398,25 @@ class PurchaseOrder(models.Model):
             else:
                 pol.product_qty = 0
         elif quantity > 0:
-            pol = self.env['purchase.order.line'].create({
+            vals = {
                 'order_id': self.id,
                 'product_id': product_id,
                 'product_qty': quantity,
                 'sequence': self._get_new_line_sequence(child_field, section_id),
-            })
-            if pol.selected_seller_id:
-                # Fix the PO line's price on the seller's one.
-                seller = pol.selected_seller_id
-                price = seller.price
-                if seller.currency_id != self.currency_id:
-                    price = seller.currency_id._convert(price, self.currency_id)
-                pol.price_unit = pol.technical_price_unit = price
-                pol.discount = seller.discount
+            }
+            if uom_id:
+                vals['uom_id'] = uom_id
+            pol = self.env['purchase.order.line'].create(vals)
+        else:
+            product = self.env['product.product'].browse(product_id)
+            price_data = self._get_product_price_and_data(product)
+            price = price_data['price']
+            if uom_id:
+                price_uom = self.env['uom.uom'].browse(price_data.get('uomId', product.uom_id.id))
+                target_uom = self.env['uom.uom'].browse(uom_id)
+                if price_uom != target_uom:
+                    price = price_uom._compute_price(price, target_uom)
+            return price
         return pol.price_unit_discounted
 
     def _get_default_create_section_values(self):
