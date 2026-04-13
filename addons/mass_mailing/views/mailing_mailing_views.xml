@@ -174,19 +174,12 @@
                                 <field name="replied_ratio" string="Replied" widget="percentpie"/>
                             </button>
                             <button name="action_view_clicked"
+                                id="button_view_clicked"
                                 type="object"
                                 context="{'search_default_filter_clicked': True}"
                                 invisible="state in ('draft', 'test')"
                                 class="oe_stat_button">
                                 <field name="clicks_ratio" string="Clicked" widget="percentpie"/>
-                            </button>
-                            <button name="action_view_delivered"
-                                id="button_view_delivered"
-                                type="object"
-                                context="{'search_default_filter_delivered': True}"
-                                invisible="1"
-                                class="oe_stat_button">
-                                <field name="received_ratio" string="Received" widget="percentpie"/>
                             </button>
                             <button name="action_view_bounced"
                                 type="object"

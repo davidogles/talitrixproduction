@@ -733,57 +733,56 @@ class MailingMailing(models.Model):
         return self._action_view_mailing_statistics_filtered('delivered')
 
     def _action_view_mailing_statistics_filtered(self, view_filter):
-        model_name = self.env['mailing.trace' if view_filter != 'clicked' else 'link.tracker.click']._description
+        model_name = 'Mailing Statistics' if view_filter != 'clicked' else 'Link Tracker Click'
         res_model = 'mailing.trace' if view_filter != 'clicked' else 'link.tracker.click'
-        view_mode = "list,graph" if view_filter == "clicked" else "graph"
+        if view_filter == "clicked":
+            view_mode = "list,graph"
+        else:
+            view_mode = "graph"
         helper_header = None
         helper_message = None
         domain = Domain('mass_mailing_id', '=', self.id)
+        context = {
+            **self.env.context,
+            'create': False,
+            'graph_mode': 'line',
+            'stacked': True,
+        }
         if view_filter == 'reply':
             domain &= Domain('trace_status', '=', 'reply')
-            context = dict(search_default_filter_replied=False, search_default_group_reply_date=True)
+            context = {**context, 'search_default_group_reply_date': True}
             helper_header = _("No Recipient replied to your mailing yet!")
             helper_message = _("To track how many replies this mailing gets, make sure "
                                "its reply-to address belongs to this database.")
         elif view_filter == 'bounce':
             domain &= Domain('trace_status', '=', 'bounce')
-            context = dict(search_default_filter_bounced=False)
             helper_header = _("No Recipient address bounced yet!")
             helper_message = _("Bounce happens when a mailing cannot be delivered (fake address, "
                                "server issues, ...). Check each record to see what went wrong.")
         elif view_filter == 'clicked':
-            context = dict(search_default_groupby_email=True, stacked=False, graph_mode='pie', mass_mailing_context=True)
+            context = {**context, 'search_default_groupby_email': True, 'stacked': False, 'graph_mode': 'pie', 'mass_mailing_context': True}
             helper_header = _("No Recipient clicked your mailing yet!")
             helper_message = _(
                 "Come back once your mailing has been sent to track who clicked on the embedded links.")
         elif view_filter == 'open':
             domain &= Domain('trace_status', 'in', ('open', 'reply'))
-            context = dict(search_default_filter_opened=False, search_default_group_open_date=True)
+            context = {**context, 'search_default_group_open_date': True}
             helper_header = _("No Recipient opened your mailing yet!")
             helper_message = _("Come back once your mailing has been sent to track who opened your mailing.")
         elif view_filter == 'delivered':
             domain &= Domain('trace_status', 'in', ('sent', 'open', 'reply'))
-            context = dict(search_default_filter_delivered=False)
             helper_header = _("No Recipient received your mailing yet!")
             helper_message = _("Wait until your mailing has been sent to check how many recipients you managed to reach.")
         elif view_filter == 'sent':
             domain &= Domain('sent_datetime', '!=', False)
-            context = dict(search_default_filter_sent=False)
 
-        ctx = {
-            **self.env.context,
-            'create': False,
-            'graph_mode': 'line',
-            'stacked': True,
-            **context
-        }
         action = {
             'name': model_name,
             'type': 'ir.actions.act_window',
             'view_mode': view_mode,
             'res_model': res_model,
             'domain': domain,
-            'context': ctx,
+            'context': context,
         }
         if helper_header and helper_message:
             action['help'] = Markup('<p class="o_view_nocontent_smiling_face">%s</p><p>%s</p>') % (
