@@ -77,8 +77,8 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='link_id']" position="after">
                 <field name="create_date" string="Clicked On"/>
-                <field name="campaign_id" column_invisible="not context.get('mass_mailing_context')"/>
-                <field name="mass_mailing_id" column_invisible="not context.get('mass_mailing_context')"/>
+                <field name="campaign_id" optional="hide"/>
+                <field name="mass_mailing_id" optional="hide"/>
                 <field name="email" column_invisible="True"/>
             </xpath>
             <xpath expr="//field[@name='ip']" position="attributes">
