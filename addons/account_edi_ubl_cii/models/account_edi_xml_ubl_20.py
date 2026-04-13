@@ -988,7 +988,7 @@ class AccountEdiXmlUBL20(models.AbstractModel):
 
             # Product.
             product_id = previously_retrieved_product.get((default_code, name, barcode, company))
-            if not product_id:
+            if product_id is None:
                 product_id = self.env['product.product']._retrieve_product(
                     default_code=default_code,
                     name=name,
