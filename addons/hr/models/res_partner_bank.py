@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import api, fields, models
+from odoo.fields import Domain
 
 
 class ResPartnerBank(models.Model):
@@ -11,6 +12,8 @@ class ResPartnerBank(models.Model):
     employee_salary_amount_is_percentage = fields.Boolean(compute='_compute_salary_amount', readonly=True, store=False)
     currency_symbol = fields.Char(related='employee_id.currency_id.symbol')
     employee_has_multiple_bank_accounts = fields.Boolean(related="employee_id.has_multiple_bank_accounts")
+
+    user_is_hr_user = fields.Boolean(compute='_compute_user_is_hr_user', search='_search_user_is_hr_user')
 
     @api.depends('employee_id.salary_distribution')
     def _compute_salary_amount(self):
@@ -48,3 +51,12 @@ class ResPartnerBank(models.Model):
                 account.sudo(self.env.su).display_name = \
                     account.account_number[:2] + "*" * len(account.account_number[2:-4]) + account.account_number[-4:]
         super(ResPartnerBank, self - account_employee)._compute_display_name()
+
+    @api.depends_context('uid')
+    def _compute_user_is_hr_user(self):
+        self.user_is_hr_user = self.env.user.has_group('hr.group_hr_user')
+
+    def _search_user_is_hr_user(self, operator, value):
+        if operator != 'in':
+            return NotImplemented
+        return Domain(self.env.user.has_group('hr.group_hr_user'))
