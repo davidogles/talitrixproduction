@@ -278,7 +278,7 @@
             </div>
         </t>
         <t t-else="">
-            <t t-set="status_message" t-value="tx._get_transaction_status_message()"/>
+            <t t-set="status_message" t-value="tx._get_status_message()"/>
             <t t-if="tx.state == 'draft'">
                 <t t-set="alert_style" t-value="'warning'"/>
                 <t t-set="alert_icon" t-value="'fa-exclamation-triangle'"/>

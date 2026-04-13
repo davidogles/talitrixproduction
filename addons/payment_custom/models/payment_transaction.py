@@ -1,11 +1,12 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from markupsafe import Markup
+
 from odoo import _, models
+from odoo.tools import is_html_empty
 
 from odoo.addons.payment.logging import get_payment_logger
 from odoo.addons.payment_custom.controllers.main import CustomController
-from odoo.tools import is_html_empty
 
 _logger = get_payment_logger(__name__)
 
@@ -84,13 +85,13 @@ class PaymentTransaction(models.Model):
             )
         return message
 
-    def _get_transaction_status_message(self, **kwargs):
+    def _get_status_message(self, **kwargs):
         """Override of `payment` to add a custom message to `payment_custom` if message is empty."""
-        status_message = super()._get_transaction_status_message(**kwargs)
+        status_message = super()._get_status_message(**kwargs)
         if (
-            self.provider_id.sudo().code == 'custom' and
-            self.state == 'pending' and
-            is_html_empty(status_message)
+            self.provider_id.sudo().code == "custom"
+            and self.state == "pending"
+            and is_html_empty(status_message)
         ):
-            status_message = Markup(f'<h4>{_("Finalize your payment")}</h4>')
+            status_message = Markup(f"<h4>{self.env._('Finalize your payment')}</h4>")
         return status_message

@@ -1317,18 +1317,20 @@ class PaymentTransaction(models.Model):
         """
         return self.filtered(lambda t: t.state != "draft").sorted()[:1]
 
-    def _get_transaction_status_message(self, **_kwargs):
-        """Get the status message relevant to the current transaction.
+    def _get_status_message(self, **_kwargs):
+        """Get the status message relevant to the current transaction's state.
 
         :return: status message of the transaction.
         :rtype: Markup
         """
         validation_status_messages = {
-            "pending": Markup(f"<p>{_('Saving your payment method.')}</p>"),
-            "done": Markup(f"<p>{_('Your payment method has been saved.')}</p>"),
-            "cancel": Markup(f"<p>{_('The saving of your payment method has been canceled.')}</p>"),
+            "pending": Markup(f"<p>{self.env._('Saving your payment method.')}</p>"),
+            "done": Markup(f"<p>{self.env._('Your payment method has been saved.')}</p>"),
+            "cancel": Markup(
+                f"<p>{self.env._('The saving of your payment method has been canceled.')}</p>"
+            ),
             "error": Markup(f"""
-                    <p>{_("An error occurred while saving your payment method.")}</p>
+                    <p>{self.env._("An error occurred while saving your payment method.")}</p>
                     <p>{self.state_message}</p>
             """),
         }
@@ -1337,13 +1339,13 @@ class PaymentTransaction(models.Model):
         else:
             provider_sudo = self.provider_id.sudo()
             status_messages = {
-                "draft": Markup(f"<p>{_('Your payment has not been processed yet.')}</p>"),
+                "draft": Markup(f"<p>{self.env._('Your payment has not been processed yet.')}</p>"),
                 "pending": provider_sudo.pending_msg,
                 "authorized": provider_sudo.auth_msg,
                 "done": provider_sudo.done_msg,
                 "cancel": provider_sudo.cancel_msg,
                 "error": Markup(f"""
-                    <p>{_("An error occurred during the processing of your payment.")}</p>
+                    <p>{self.env._("An error occurred during the processing of your payment.")}</p>
                     <p>{self.state_message}</p>
                 """),
             }

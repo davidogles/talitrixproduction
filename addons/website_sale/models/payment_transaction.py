@@ -2,7 +2,7 @@
 
 from markupsafe import Markup
 
-from odoo import _, models
+from odoo import models
 
 
 class PaymentTransaction(models.Model):
@@ -21,16 +21,17 @@ class PaymentTransaction(models.Model):
         if tx.sale_order_ids.website_id and tx.state in ["cancel", "error"]:
             default_error_message = self.env._("Payment was not successful, please try again.")
             tx.landing_route = (
-                f"/shop/payment?payment_error={tx.state_message or default_error_message}"
+                f"/shop/payment?payment_error_message={tx.state_message or default_error_message}"
             )
         return tx
 
-    def _get_transaction_status_message(self, **kwargs):
+    def _get_status_message(self, **kwargs):
         """Override of `payment` to add a custom message when cart amount is different after payment
         in `website_sale`.
+
         :param sale.order order: The current cart linked to the transaction.
         """
-        status_message = super()._get_transaction_status_message(**kwargs)
+        status_message = super()._get_status_message(**kwargs)
         order = kwargs.get("order")
         if (
             order
@@ -39,7 +40,7 @@ class PaymentTransaction(models.Model):
             and order.amount_total != self.amount
         ):
             return Markup(f"""<p>{
-                _(
+                self.env._(
                     "Unfortunately your order can not be confirmed as the amount of your payment"
                     " does not match the amount of your cart. Please contact the responsible of"
                     " the shop for more information."

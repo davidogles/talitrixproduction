@@ -1,4 +1,6 @@
+import { _t } from "@web/core/l10n/translation";
 import { patch } from '@web/core/utils/patch';
+import { url } from '@web/core/utils/urls';
 
 import { PaymentForm } from '@payment/interactions/payment_form';
 
@@ -24,5 +26,18 @@ patch(PaymentForm.prototype, {
                 );
             }
         });
+
+        const params = new URLSearchParams(window.location.search);
+        const errorMessage = params.get("payment_error_message")
+        if (errorMessage) {
+            params.delete("payment_error_message")
+            // Avoid redirecting while cleaning url from error message
+            history.replaceState(
+                null, '', url(window.location.pathname, Object.fromEntries(params))
+            );
+            this._displayErrorDialog(
+                _t("Payment processing failed"), errorMessage || defaultErrorMessage
+            );
+        }
     },
 });

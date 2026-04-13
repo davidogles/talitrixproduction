@@ -5,60 +5,77 @@ import { Interaction } from "@web/public/interaction";
 export class PaymentPostProcessing extends Interaction {
     static selector = "div[name='o_payment_status']";
 
-    start() {
-        // Create a bus listener to trigger post processing
+    setup() {
+        // Create a bus listener to trigger post-processing
         this.notificationType = "payment.notify_transaction_processed";
         this.notificationChannel = this.el.dataset.notificationChannel;
         this.busService = this.services.bus_service;
         this.busService.addChannel(this.notificationChannel);
         this.triggerPostProcessingBind = this.triggerPostProcessing.bind(this);
         this.busService.subscribe(this.notificationType, this.triggerPostProcessingBind);
-
-        // Call the postprocessing rpc in case the notification was received before creating the
-        // channel.
-        rpc("/payment/post_process", { csrf_token: odoo.csrf_token })
-            .then((postProcessingData) => {
-                const { state, landing_route } = postProcessingData;
-                const finalStates = new Set(['authorized', 'done', 'cancel', 'error']);
-                if (finalStates.has(state))
-                    window.location = landing_route;
-            }).catch((error) => {
-                // If error is a ValidationError, it is most likely a concurrency error because
-                // we call the same rpc that trigger post processing twice in a row, the
-                // ValidationError is ignored and we throw the other errors otherwise.
-                if (error.exceptionName !== "odoo.exceptions.ValidationError") {
-                    throw error;
-                }
-            });
+        this.landingRoute = this.el.dataset.landingRoute;
 
         // Redirect automatically after 5 seconds
         this.redirectTimeout = this.waitForTimeout(() => {
-            const landingRoute = this.el.dataset.landingRoute;
-            if (landingRoute) {
-                window.location = landingRoute;
-            }
+            this.cleanupAndRedirect();
         }, 5000);
-
-        // Make sure bus listener is disposed properly when interaction is destroyed
-        this.registerCleanup(() => {
-            this.busService.unsubscribe(this.notificationType, this.triggerPostProcessingBind);
-            this.busService.deleteChannel(this.notificationChannel);
-        });
     }
 
-    triggerPostProcessing() {
+    async willStart() {
+        // Call the postprocessing rpc in case the notification was received before creating the
+        // channel.
+        await this.callPostProcessingRPC(true);
+    }
+
+    async triggerPostProcessing() {
         clearTimeout(this.redirectTimeout);
-        rpc("/payment/post_process", { csrf_token: odoo.csrf_token })
-            .then((postProcessingData) => {
-                window.location = postProcessingData.landing_route;
-            }).catch((error) => {
-                // If error is a ValidationError, it is most likely a concurrency error because
-                // we call the same rpc that trigger post processing twice in a row, the
-                // ValidationError is ignored and we throw the other errors otherwise.
-                if (error.exceptionName !== "odoo.exceptions.ValidationError") {
-                    throw error;
+        await this.callPostProcessingRPC();
+        this.cleanupAndRedirect();
+    }
+
+    /**
+     * Call the post-processing RPC and update the landing route.
+     *
+     * If `checkFinalState` is true checks if the transaction reached a final state and redirects,
+     * used when it’s uncertain whether the RPC trigger notification was received.
+     *
+     * Ignores `ValidationError` it is most likely a concurrency error because the same rpc that
+     * trigger post-processing is called twice in a row.
+     *
+     * @param {boolean} [checkFinalState=false] - Whether to verify final state and redirect.
+     * @returns {Promise<void>}
+     */
+    async callPostProcessingRPC(checkFinalState = false) {
+        try {
+            const postProcessingData = await rpc(
+                "/payment/post_process",
+                { csrf_token: odoo.csrf_token },
+            );
+            this.landingRoute = postProcessingData.landing_route;
+            if (checkFinalState) {
+                const finalStates = new Set(["authorized", "done", "cancel", "error"]);
+                if (finalStates.has(postProcessingData.state)) {
+                    this.cleanupAndRedirect();
                 }
-            });
+            }
+        } catch (error) {
+            if (error.exceptionName !== "odoo.exceptions.ValidationError") {
+                throw error;
+            }
+        };
+
+    }
+
+    /**
+     * Clean up bus subscriptions and redirect to the landing route.
+     */
+    cleanupAndRedirect() {
+        // Make sure bus listener is disposed properly on redirect
+        if (this.landingRoute) {
+            this.busService.unsubscribe(this.notificationType, this.triggerPostProcessingBind);
+            this.busService.deleteChannel(this.notificationChannel);
+            window.location = this.landingRoute;
+        }
     }
 }
 

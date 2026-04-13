@@ -42,7 +42,7 @@ class PaymentPostProcessing(http.Controller):
         monitored_tx = self._get_monitored_transaction()
         # The session might have expired, or the transaction never existed.
         if monitored_tx:
-            notification_access_token = payment_utils.generate_access_token(monitored_tx.id)
+            notification_access_token = payment_utils.generate_access_token([monitored_tx.id])
             notification_channel = (
                 f"payment_transaction_channel:{monitored_tx.id},{notification_access_token}"
             )
@@ -62,7 +62,7 @@ class PaymentPostProcessing(http.Controller):
         :return: The post-processing values of the transaction.
         :rtype: dict
         """
-        # We only call the payment post processing on existing transactions.
+        # We only call the payment post-processing on existing transactions.
         monitored_tx = self._get_monitored_transaction()
 
         # Post-process the transaction before redirecting the user to the landing route and its
@@ -77,12 +77,7 @@ class PaymentPostProcessing(http.Controller):
                     e,  # noqa: TRY401
                 )
                 raise
-        return {
-            "state": monitored_tx.state,
-            "landing_route": monitored_tx.landing_route,
-            "state_message": monitored_tx.state_message,
-            "is_post_processed": monitored_tx.is_post_processed,
-        }
+        return {"state": monitored_tx.state, "landing_route": monitored_tx.landing_route}
 
     @classmethod
     def monitor_transaction(cls, transaction):

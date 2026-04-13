@@ -7,7 +7,20 @@ class IrWebsocket(models.AbstractModel):
     _inherit = "ir.websocket"
 
     def _build_bus_channel_list(self, channels):
-        new_channels = []
+        """
+        When `_send_bus` is called, it sends notifications to channels based on the record type and
+        record id.
+
+        In the frontend, `payment.transaction` records cannot be directly used as channels, so a
+        string channel containing the transaction id and an access token is used instead.
+
+        This method detects such channels, matching the pattern
+        "payment_transaction_channel:<id>,<token>", validates the access token, and replaces them
+        with the corresponding `payment.transaction` record.
+
+        Channels that do not match or fail validation are left unchanged.
+        """
+        new_channels = channels.copy()
         for channel in channels:
             if isinstance(channel, str) and "payment_transaction_channel" in channel:
                 data = channel.split(":")[1]
@@ -15,7 +28,7 @@ class IrWebsocket(models.AbstractModel):
                 if tx_id.isdigit() and (
                     tx := self.env["payment.transaction"].browse(int(tx_id)).exists()
                 ):
-                    if payment_utils.generate_access_token(tx.id, env=self.env) == access_token:
+                    if payment_utils.generate_access_token([tx.id], env=self.env) == access_token:
                         new_channels.append(tx)
-        channels += new_channels
-        return super()._build_bus_channel_list(channels)
+                        new_channels.remove(channel)
+        return super()._build_bus_channel_list(new_channels)
