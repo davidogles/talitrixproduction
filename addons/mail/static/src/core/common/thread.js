@@ -521,7 +521,16 @@ export class Thread extends Component {
     }
 
     onClickLoadOlder() {
+<<<<<<< 9d8d54f3786bd4826f0985eba0bad56e510cc7ff
         this.props.thread.fetchMoreMessages({ routeParams: this.messageFetchRouteParams });
+||||||| f058d1221d86c3f508dcaafd86f0390e242c0661
+        this.props.thread.fetchMoreMessages();
+=======
+        if (this.messageHighlight?.highlightedMessageId) {
+            return;
+        }
+        this.props.thread.fetchMoreMessages();
+>>>>>>> 109b2754f468e911bc45be207017f278af7b4457
     }
 
     async onClickPreferences() {
@@ -689,9 +698,7 @@ export class Thread extends Component {
             this.props.thread.loadOlder &&
             this.props.thread.isLoaded &&
             !this.props.thread.isTransient &&
-            !this.props.thread.hasLoadingFailed &&
-            !this.messageHighlight?.initiated &&
-            !this.messageHighlight?.highlightedMessageId
+            !this.props.thread.hasLoadingFailed
         );
     }
 
@@ -724,6 +731,7 @@ export class Thread extends Component {
     get showStartMessage() {
         return (
             this.state.mountedAndLoaded &&
+            !this.props.thread.loadOlder &&
             ["channel", "group", "chat"].includes(this.channel?.channel_type)
         );
     }
