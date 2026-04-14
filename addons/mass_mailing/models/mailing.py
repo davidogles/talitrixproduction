@@ -20,6 +20,7 @@ from odoo import api, fields, models, modules, tools, _
 from odoo.addons.base_import.models.base_import import ImportValidationError
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Datetime, Domain
+from odoo.tools import SQL
 from odoo.tools.float_utils import float_round
 from odoo.tools.image import ImageProcess
 
@@ -41,7 +42,7 @@ class MailingMailing(models.Model):
                 'mail.activity.mixin',
                 'mail.render.mixin',
     ]
-    _order = 'calendar_date DESC'
+    _order = 'state ASC, schedule_date DESC, write_date DESC'
     _rec_name = "subject"
     _systray_view = 'list'
 
@@ -244,6 +245,22 @@ class MailingMailing(models.Model):
         "CHECK(email_from IS NOT NULL OR mailing_type != 'mail')",
         "email from is required for mailing"
     )
+
+    def _order_field_to_sql(self, table, field_expr, direction, nulls):
+        """Override the ORDER BY logic for the `state` field.
+        """
+        if field_expr == "state":
+            return SQL("""
+                CASE %s
+                    WHEN 'draft' THEN 1
+                    WHEN 'in_queue' THEN 2
+                    WHEN 'sending' THEN 3
+                    WHEN 'done' THEN 4
+                    ELSE 99
+                END %s %s
+            """, table.state, direction, nulls)
+
+        return super()._order_field_to_sql(table, field_expr, direction, nulls)
 
     @api.constrains('mailing_model_id', 'mailing_filter_id')
     def _check_mailing_filter_model(self):
