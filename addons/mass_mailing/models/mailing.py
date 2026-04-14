@@ -41,7 +41,7 @@ class MailingMailing(models.Model):
                 'mail.activity.mixin',
                 'mail.render.mixin',
     ]
-    _order = 'calendar_date DESC NULLS LAST, write_date DESC'
+    _order = 'calendar_date DESC'
     _rec_name = "subject"
     _systray_view = 'list'
 
