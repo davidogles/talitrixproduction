@@ -10,10 +10,10 @@ class PosOrder(models.Model):
     l10n_vn_has_sinvoice_pdf = fields.Boolean(compute="_compute_sinvoice_has_pdf", string="SInvoice PDF Available")
     l10n_vn_sinvoice_state = fields.Selection(related='account_move.l10n_vn_edi_invoice_state')
 
-    @api.depends("account_move.l10n_vn_edi_sinvoice_pdf_file")
+    @api.depends("account_move.l10n_vn_edi_sinvoice_pdf_file_id")
     def _compute_sinvoice_has_pdf(self):
         for pos_order in self:
-            pos_order.l10n_vn_has_sinvoice_pdf = bool(pos_order.account_move.l10n_vn_edi_sinvoice_pdf_file)
+            pos_order.l10n_vn_has_sinvoice_pdf = bool(pos_order.account_move.l10n_vn_edi_sinvoice_pdf_file_id)
 
     def _prepare_invoice_vals(self):
         vals = super()._prepare_invoice_vals()
