@@ -76,17 +76,23 @@
         <field name="inherit_id" ref="link_tracker.link_tracker_click_view_tree"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='link_id']" position="after">
+                <field name="campaign_id"/>
+                <field name="mass_mailing_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="link_tracker_click_view_tree_simplified" model="ir.ui.view">
+        <field name="name">link.tracker.click.view.list.simplified</field>
+        <field name="model">link.tracker.click</field>
+        <field name="priority" eval="25"/>
+        <field name="arch" type="xml">
+            <list string="Links Clicks">
+                <field name="link_id"/>
                 <field name="create_date" string="Clicked On"/>
                 <field name="campaign_id" optional="hide"/>
                 <field name="mass_mailing_id" optional="hide"/>
-                <field name="email" column_invisible="True"/>
-            </xpath>
-            <xpath expr="//field[@name='ip']" position="attributes">
-                <attribute name="optional">hide</attribute>
-            </xpath>
-            <xpath expr="//field[@name='country_id']" position="attributes">
-                <attribute name="column_invisible">context.get('mass_mailing_context')</attribute>
-            </xpath>
+            </list>
         </field>
     </record>
 

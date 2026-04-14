@@ -1,7 +1,7 @@
 import { registry } from "@web/core/registry";
 import { formatFloat } from "@web/core/utils/numbers";
 
-export function formatMailingPercentage(value, options = {}) {
+export function formatFullRangePercentage(value, options = {}) {
     value = value || 0;
     options = Object.assign({ trailingZeros: false, thousandsSep: "" }, options);
     if (!options.digits && options.field) {
@@ -12,8 +12,8 @@ export function formatMailingPercentage(value, options = {}) {
 }
 
 /**
- * Add the format function to the gloabl `formatters` as it will be used by the
+ * Add the format function to the global `formatters` as it will be used by the
  * `ListRenderer.computeAggregates` when trying to format the value provided by
- * the `mailing_percentage` widget.
+ * the `full_range_percentage` widget.
  */
-registry.category("formatters").add("mailing_percentage", formatMailingPercentage);
+registry.category("formatters").add("full_range_percentage", formatFullRangePercentage);
