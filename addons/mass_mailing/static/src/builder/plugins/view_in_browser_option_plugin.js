@@ -2,6 +2,7 @@ import { BuilderAction } from "@html_builder/core/builder_action";
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
 
+const LAYOUT_CLASS = "o_layout";
 const VIEW_IN_BROWSER_LINK_CLASS = "o_snippet_view_in_browser";
 const VIEW_IN_BROWSWER_SNIPPET_NAME = "s_mail_block_header_view";
 
@@ -28,7 +29,9 @@ export class ViewInBrowserOptionPlugin extends Plugin {
             return;
         }
 
+        const layoutElement = this.editable.querySelector(`.${LAYOUT_CLASS}`);
         const linkElement = this.snippet.content.cloneNode(true);
+        linkElement.style.backgroundColor = getComputedStyle(layoutElement).backgroundColor;
         this.editable.querySelector(".o_mail_wrapper_td").prepend(linkElement);
         this.dependencies.history.addStep();
     }
