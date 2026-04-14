@@ -130,7 +130,7 @@ class PaymentTransaction(models.Model):
             'POST',
             '/payments/{}/captures',
             json=data,
-            endpoint_param=self.provider_reference,
+            endpoint_param=self.source_transaction_id.provider_reference,
         )
 
         # Process the capture request response.
@@ -234,23 +234,18 @@ class PaymentTransaction(models.Model):
             # void. We keep the second one only for child transactions. For full capture/void, no
             # child transaction are created. Thus, we first look for the source transaction before
             # checking if we need to find/create a child transaction.
-            source_tx = self.search(
-                [('provider_reference', '=', source_reference), ('provider_code', '=', 'adyen')]
-            )
-            if source_tx:
+            tx = self.search([
+                ('provider_reference', '=', provider_reference),
+                ('provider_code', '=', 'adyen'),
+            ])
+            if tx:
                 payment_data_amount = payment_data.get('amount', {}).get('value')
                 converted_notification_amount = payment_utils.to_major_currency_units(
                     payment_data_amount,
-                    source_tx.currency_id,
+                    tx.currency_id,
                     arbitrary_decimal_number=const.CURRENCY_DECIMALS.get(self.currency_id.name),
                 )
-                if source_tx.amount == converted_notification_amount:  # Full capture/void.
-                    tx = source_tx
-                else:  # Partial capture/void; we search for the child transaction instead.
-                    tx = self.search([
-                        ('provider_reference', '=', provider_reference),
-                        ('provider_code', '=', 'adyen'),
-                    ])
+                if tx.amount != converted_notification_amount:  # Partial capture/void
                     if tx and tx.amount != converted_notification_amount:
                         # If the void was requested expecting a certain amount but, in the meantime,
                         # others captures that Odoo was unaware of were done, the amount voided will
@@ -261,10 +256,12 @@ class PaymentTransaction(models.Model):
                             " amount.", tx.reference
                         ))
                         tx = self.env['payment.transaction']
-                    if not tx:  # Partial capture/void initiated from Adyen or with a wrong amount.
                         # Manually create a child transaction with a new reference. The reference of
                         # the child transaction was personalized from Adyen and could be identical
                         # to that of an existing transaction.
+                        source_tx = self.search(
+                            [('provider_reference', '=', source_reference), ('provider_code', '=', 'adyen')]
+                        )
                         tx = self._adyen_create_child_tx(source_tx, payment_data)
             else:  # The capture/void was initiated for an unknown source transaction
                 pass  # Don't do anything with the capture/void notification
