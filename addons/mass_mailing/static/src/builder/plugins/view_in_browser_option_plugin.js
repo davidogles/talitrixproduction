@@ -29,7 +29,7 @@ export class ViewInBrowserOptionPlugin extends Plugin {
         }
 
         const linkElement = this.snippet.content.cloneNode(true);
-        this.editable.querySelector(".o_mail_wrapper .o_mail_wrapper_td").prepend(linkElement);
+        this.editable.querySelector(".o_mail_wrapper_td").prepend(linkElement);
         this.dependencies.history.addStep();
     }
 
@@ -48,7 +48,7 @@ export class ViewInBrowserOptionPlugin extends Plugin {
 }
 
 export class ToggleViewInBrowserAction extends BuilderAction {
-    static id = "mass_mailing.ToggleViewInBrowserAction";
+    static id = "toggleViewInBrowserAction";
     static dependencies = ["viewInBrowserOptionPlugin"];
 
     setup() {

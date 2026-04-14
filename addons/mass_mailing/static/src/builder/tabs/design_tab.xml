@@ -21,7 +21,7 @@
 <t t-name="mass_mailing.DesignBodyOption">
         <BuilderRow label.translate='Show "View in Browser"' extraLabelClass="'pe-2 o_view_in_browser_label'">
             <div class="o_snippet_view_in_browser">
-                <BuilderCheckbox action="'mass_mailing.ToggleViewInBrowserAction'"/>
+                <BuilderCheckbox action="'toggleViewInBrowserAction'"/>
             </div>
         </BuilderRow>
     <BuilderRow label.translate="Body Width">
