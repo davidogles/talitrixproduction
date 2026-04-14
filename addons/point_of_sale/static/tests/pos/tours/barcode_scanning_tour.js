@@ -147,3 +147,27 @@ registry.category("web_tour.tours").add("test_variants_merge_line_barcode", {
             Chrome.endTour(),
         ].flat(),
 });
+
+registry.category("web_tour.tours").add("test_gs1_barcode_scan_missing_product_variant", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+
+            scan_barcode("0105400000002649"),
+            Order.hasLine({
+                productName: "GS1 Missing Variant Product",
+                quantity: 1,
+                attributeLine: "S",
+            }),
+
+            scan_barcode("0105400000002649"),
+            Order.hasLine({
+                productName: "GS1 Missing Variant Product",
+                quantity: 2,
+                attributeLine: "S",
+            }),
+
+            Chrome.endTour(),
+        ].flat(),
+});
