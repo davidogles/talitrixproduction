@@ -4,6 +4,6 @@ export class MassMailingBuilderSelectLabel extends Component {
     static template = "mass_mailing.BuilderSelectLabel";
     static props = {
         label: { type: String },
-        tooltip: { type: String, optional: true },
+        description: { type: String },
     };
 }
