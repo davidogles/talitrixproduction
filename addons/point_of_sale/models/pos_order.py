@@ -1575,6 +1575,9 @@ class PosOrder(models.Model):
     def _prepare_pos_log(self, body):
         return body
 
+    def _get_extra_fields_data_for_payments(self, payment_data):
+        return {}
+
 
 class PosPackOperationLot(models.Model):
     _name = 'pos.pack.operation.lot'
