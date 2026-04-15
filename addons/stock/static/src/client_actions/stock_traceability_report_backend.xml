@@ -7,6 +7,8 @@
                 <t t-set-slot="control-panel-buttons">
                     <div class="o_cp_buttons" role="toolbar" aria-label="Control panel buttons" t-custom-ref="buttons">
                         <button type="button" class="btn btn-primary" t-on-click="() => this.onClickPrint()">Print</button>
+                        <button t-if="this.state.fold_counter !== this.state.total_lines_count" type="button" class="btn btn-secondary ms-1" t-on-click="() => this.onClickUnfold()">Unfold</button>
+                        <button t-else="" type="button" class="btn btn-secondary ms-1" t-on-click="() => this.onClickFold()">Fold</button>
                     </div>
                 </t>
 
@@ -21,6 +23,7 @@
                                         <th class="o_report_line_header">Product</th>
                                         <th class="o_report_line_header">Date</th>
                                         <th class="o_report_line_header">Lot/Serial #</th>
+                                        <th t-if="this.hasExpirationDate()" class="o_report_line_header">Expiration Date</th>
                                         <th class="o_report_line_header">From</th>
                                         <th class="o_report_line_header">To</th>
                                         <th class="o_report_line_header">Quantity</th>
