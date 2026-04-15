@@ -243,6 +243,7 @@ class AccountMoveLine(models.Model):
     )
     # Technical field holding custom data for the taxes computation engine.
     extra_tax_data = fields.Json()
+    document_tax_mode = fields.Selection(related='move_id.document_tax_mode')
 
     # === Reconciliation fields === #
     amount_residual = fields.Monetary(
@@ -405,6 +406,13 @@ class AccountMoveLine(models.Model):
         string='Unit Price',
         compute="_compute_price_unit", store=True, readonly=False, precompute=True,
         min_display_digits='Product Price',
+    )
+    technical_price_unit = fields.Float(
+        help="Technical field for price computation",
+        compute='_compute_price_unit',
+        readonly=False,
+        store=True,
+        precompute=True,
     )
     price_subtotal = fields.Monetary(
         string='Subtotal',
@@ -1110,25 +1118,40 @@ class AccountMoveLine(models.Model):
             line.price_subtotal = base_line['tax_details']['total_excluded_currency']
             line.price_total = base_line['tax_details']['total_included_currency']
 
-    @api.depends('product_id', 'product_uom_id')
+    @api.depends('product_id', 'product_uom_id', 'document_tax_mode')
     def _compute_price_unit(self):
         for line in self:
             if not line.product_id or line.display_type in ('line_section', 'line_subsection', 'line_note') or line.is_imported:
                 continue
-            if line.move_id.is_sale_document(include_receipts=True):
-                document_type = 'sale'
-            elif line.move_id.is_purchase_document(include_receipts=True):
-                document_type = 'purchase'
-            else:
-                document_type = 'other'
-            line.price_unit = line.product_id._get_tax_included_unit_price(
-                line.move_id.company_id,
-                line.move_id.currency_id,
-                line.move_id.date,
-                document_type,
-                fiscal_position=line.move_id.fiscal_position_id,
-                product_uom=line.product_uom_id,
-            )
+            if not line.price_unit or (
+                # Making sure that price_unit is not recomputed if changed manually
+                line.price_unit and line.technical_price_unit == line.price_unit
+            ):
+                line.price_unit = line.technical_price_unit = line._get_price_unit()
+
+    def _get_price_unit(self):
+        self.ensure_one()
+        line = self
+        if line.move_id.is_sale_document(include_receipts=True):
+            document_type = 'sale'
+        elif line.move_id.is_purchase_document(include_receipts=True):
+            document_type = 'purchase'
+        else:
+            document_type = 'other'
+
+        # The product taxes follow the tax mode set on the company
+        product_tax_mode = line.company_id.account_price_include
+        price_from_product = line.product_id._get_tax_included_unit_price(
+            line.move_id.company_id,
+            line.move_id.currency_id,
+            line.move_id.date,
+            document_type,
+            fiscal_position=line.move_id.fiscal_position_id,
+            product_uom=line.product_uom_id,
+        )
+        price_from_product_opposite_tax_mode = line.product_id._get_opposite_tax_mode_price(line, price_from_product)
+
+        return price_from_product if (line.document_tax_mode == product_tax_mode) else price_from_product_opposite_tax_mode
 
     @api.depends('product_id', 'product_uom_id')
     def _compute_tax_ids(self):
@@ -1780,6 +1803,16 @@ class AccountMoveLine(models.Model):
                 raise ValidationError(_("Only vendor bills allow for deductibility of product/services."))
             if line.deductible_amount < 0 or line.deductible_amount > 100:
                 raise ValidationError(_("The deductibility must be a value between 0 and 100."))
+
+    # -------------------------------------------------------------------------
+    # ONCHANGE METHODS
+    # -------------------------------------------------------------------------
+
+    @api.onchange("product_id")
+    def _onchange_product_id(self):
+        if not self.product_id:
+            return
+        self.price_unit = self.technical_price_unit = self._get_price_unit()
 
     # -------------------------------------------------------------------------
     # CRUD/ORM
