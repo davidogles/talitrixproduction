@@ -31,10 +31,8 @@ export class ViewInBrowserOptionPlugin extends Plugin {
 
         const layoutElement = this.editable.querySelector(`.${LAYOUT_CLASS}`);
         const linkElement = this.snippet.content.cloneNode(true);
-        let color = layoutElement
-            ? this.dependencies.color.getColorCombination(layoutElement, {})
-            : null;
-        if (!color && layoutElement?.style.backgroundColor) {
+        let color;
+        if (layoutElement?.style.backgroundColor) {
             ({ backgroundColor: color } = this.dependencies.color.getElementColors(layoutElement));
         }
         this.editable.querySelector(".o_mail_wrapper_td").prepend(linkElement);
