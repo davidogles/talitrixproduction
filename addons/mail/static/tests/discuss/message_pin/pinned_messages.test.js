@@ -14,7 +14,7 @@ describe.current.tags("desktop");
 defineMailModels();
 
 async function assertPinnedPanelUnpinCount(expectedCount) {
-    await contains(".dropdown-item", { text: "Unpin", count: expectedCount });
+    await contains(".o-mail-Message [title='Unpin']", { count: expectedCount });
     await click(".o-mail-DiscussContent-header button[title='Pinned Messages']");
     await contains(".o-discuss-PinnedMessagesPanel .o-mail-Message", {
         text: "Test pinned message",
@@ -37,8 +37,7 @@ test("Pin message", async () => {
     await contains(
         '.o-discuss-PinnedMessagesPanel p:text("This channel doesn\'t have any pinned messages.")'
     );
-    await click(".o-mail-Message [title='Expand']");
-    await click(".dropdown-item:text('Pin')");
+    await click(".o-mail-Message [title='Pin']");
     await click(".modal-footer button:text('Pin Message')");
     await contains(".o-discuss-PinnedMessagesPanel .o-mail-Message:has(:text('Hello world!'))");
 });
@@ -57,8 +56,7 @@ test("Unpin message", async () => {
     await contains(".o-discuss-ChannelMemberList"); // wait for auto-open of this panel
     await click(".o-mail-DiscussContent-header button[title='Pinned Messages']");
     await contains(".o-discuss-PinnedMessagesPanel .o-mail-Message");
-    await click(".o-mail-Message [title='Expand']");
-    await click(".dropdown-item:text('Unpin')");
+    await click(".o-mail-Message [title='Unpin']");
     await click(".modal-footer button:text('Unpin Message')");
     await contains(".o-discuss-PinnedMessagesPanel .o-mail-Message", { count: 0 });
 });
@@ -73,8 +71,7 @@ test("Open pinned panel from notification", async () => {
     });
     await start();
     await openDiscuss(channelId);
-    await click(":nth-child(1 of .o-mail-Message) [title='Expand']");
-    await click(".dropdown-item:text('Pin')");
+    await click(":nth-child(1 of .o-mail-Message) [title='Pin']");
     await click(".modal-footer button:text('Pin Message')");
     await contains(".o-discuss-PinnedMessagesPanel", { count: 0 });
     await click(".o_mail_notification a:text('See all pinned messages')");
@@ -126,8 +123,7 @@ test("Jump to message from notification", async () => {
     await start();
     await openDiscuss(channelId);
     await contains(".o-mail-Message", { count: 21 });
-    await click(":nth-child(1 of .o-mail-Message) [title='Expand']");
-    await click(".dropdown-item:text('Pin')");
+    await click(":nth-child(1 of .o-mail-Message) [title='Pin']");
     await click(".modal-footer button:text('Pin Message')");
     await contains(".o_mail_notification");
     await scroll(".o-mail-Thread", "bottom");
@@ -186,6 +182,5 @@ test("Internal user can see unpin button", async () => {
     });
     await start();
     await openDiscuss(channelId);
-    await click(".o-mail-Message [title='Expand']");
     await assertPinnedPanelUnpinCount(1);
 });

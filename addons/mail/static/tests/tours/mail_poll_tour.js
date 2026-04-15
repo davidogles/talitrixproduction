@@ -25,7 +25,8 @@ registry.category("web_tour.tours").add("mail_poll_tour.js", {
         { trigger: ".o-mail-PollOption:contains(Blue):contains(1 vote100%)" },
         { trigger: ".o-mail-Poll button:contains('Remove Vote')", run: "click" },
         { trigger: ".o-mail-PollOption:contains('Blue') input:not(:checked)" },
-        { trigger: ".o-mail-Message:has(.o-mail-Poll) [title='Reply']", run: "click" },
+        { trigger: ".o-mail-Message:has(.o-mail-Poll)", run: "hover && click [title='Expand']" },
+        { trigger: "button:contains('Reply')", run: "click" },
         {
             trigger:
                 ".o-mail-Composer:contains('Replying to Ernest Employee') .o-mail-Composer-input",
