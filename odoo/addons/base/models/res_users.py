@@ -605,7 +605,11 @@ class ResUsers(models.Model):
         if 'company_id' in vals or 'company_ids' in vals:
             # Access cache depends on the company, clear it
             self.env.transaction.invalidate_access_cache()
-            # Reset lazy properties `company` & `companies` on all envs,
+            reset_env_properties = True
+        else:
+            reset_env_properties = 'tz' in vals
+        if reset_env_properties:
+            # Reset lazy properties on all envs. For company, companies, tz.
             # This is unlikely in a business code to change the company of a user and then do business stuff
             # but in case it happens this is handled.
             # e.g. `account_test_savepoint.py` `setup_company_data`, triggered by `test_account_invoice_report.py`
