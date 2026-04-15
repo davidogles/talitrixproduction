@@ -660,7 +660,8 @@ class HrAttendance(models.Model):
 
     def _get_localized_times(self):
         self.ensure_one()
-        tz = timezone(self.employee_id.sudo()._get_version(self.check_in.date()).tz)
+        # calendar = self._get_employee_calendar()
+        tz = timezone(self.employee_id.sudo()._get_version(self.check_in.date()).tz)  # timezone(calendar.tz) if calendar else timezone(self.employee_id.sudo()._get_version(self.check_in.date()).tz)
         localized_start = utc.localize(self.check_in).astimezone(tz).replace(tzinfo=None)
         localized_end = utc.localize(self.check_out).astimezone(tz).replace(tzinfo=None)
         return localized_start, localized_end
