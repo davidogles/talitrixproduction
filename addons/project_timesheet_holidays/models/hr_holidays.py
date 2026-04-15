@@ -70,10 +70,19 @@ class Holidays(models.Model):
         """
         vals_list = []
         leave_ids = []
-        calendar_leaves_data = self.env['resource.calendar.leaves']._read_group([('holiday_id', 'in', self.ids)], ['holiday_id'], ['id:array_agg'])
+        leaves_with_active_employee = self.filtered(lambda l: l.employee_id.active)
+        calendar_leaves_data = self.env['resource.calendar.leaves']._read_group([('holiday_id', 'in', leaves_with_active_employee.ids)], ['holiday_id'], ['id:array_agg'])
         mapped_calendar_leaves = {leave: calendar_leave_ids[0] for leave, calendar_leave_ids in calendar_leaves_data}
+<<<<<<< f2bf613375650607881e667c41c769d78536c2fd
         for leave in self:
             if not leave.holiday_status_id.timesheet_generate:
+||||||| 07b72963c665f2fe5b741b8815f2351129a2271c
+        for leave in self:
+            if leave.holiday_type != 'employee' or not leave.holiday_status_id.timesheet_generate:
+=======
+        for leave in leaves_with_active_employee:
+            if leave.holiday_type != 'employee' or not leave.holiday_status_id.timesheet_generate:
+>>>>>>> 07635b00daa68c4f3db1df67a638e2383a111451
                 continue
 
             if leave.holiday_status_id.company_id:
