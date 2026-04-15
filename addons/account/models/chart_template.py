@@ -1279,6 +1279,7 @@ class AccountChartTemplate(models.AbstractModel):
                             values['tag_ids'] = [Command.set(mapper(*tags.split(TAX_TAG_DELIMITER)))]
 
     def _parse_csv(self, template_code, model, module=None):
+        #here the model seems to be l10n_it and not l10n_it_edi as it should be
         Model = self.env[model]
         model_fields = Model._fields
 
@@ -1307,6 +1308,7 @@ class AccountChartTemplate(models.AbstractModel):
                     for row in csv.DictReader(csv_file):
                         if row['id']:
                             last_id = row['id']
+                            #here model_fields does not contain l10n_it_pension_fund_type that's why the value is then discarded
                             res[row['id']].update({
                                 key.split('/')[0]: evaluate(key, value, model_fields)
                                 for key, value in row.items()
