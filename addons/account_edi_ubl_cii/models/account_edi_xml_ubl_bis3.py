@@ -1,9 +1,23 @@
+<<<<<<< 86b3f6a8c685de1c4276f01694fec940998d1d0f
 # -*- coding: utf-8 -*-
 from markupsafe import Markup
 
+||||||| 96fdba44b2bef62a2bd292baa0a876e3cf650592
+# -*- coding: utf-8 -*-
+
+=======
+>>>>>>> 8b2d736b2e51535ab9594a3a212018f5158746c2
 from odoo import _, api, models
+<<<<<<< 86b3f6a8c685de1c4276f01694fec940998d1d0f
 from odoo.tools import html2plaintext
 from odoo.tools.misc import formatLang, NON_BREAKING_SPACE
+||||||| 96fdba44b2bef62a2bd292baa0a876e3cf650592
+from odoo.tools import html2plaintext
+from odoo.tools.misc import formatLang, str2bool, NON_BREAKING_SPACE
+=======
+from odoo.tools import formatLang, html2plaintext
+from odoo.tools.misc import str2bool, NON_BREAKING_SPACE
+>>>>>>> 8b2d736b2e51535ab9594a3a212018f5158746c2
 from odoo.addons.account.tools import dict_to_xml
 from odoo.addons.account_edi_ubl_cii.models.account_edi_common import (
     FloatFmt,
@@ -985,6 +999,7 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
     def _add_invoice_monetary_total_vals(self, vals):
         # OVERRIDE
         pass
+<<<<<<< 86b3f6a8c685de1c4276f01694fec940998d1d0f
 
 # -------------------------------------------------------------------------
     # EXPORT: Constraints
@@ -1242,3 +1257,12 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
             order.message_post(body=Markup("<strong>%s</strong>") % _("Format used to import the document: %s", self._description))
             if logs:
                 order._create_activity_set_details(Markup("<ul>%s</ul>") % Markup().join(Markup("<li>%s</li>") % l for l in logs))
+||||||| 96fdba44b2bef62a2bd292baa0a876e3cf650592
+=======
+
+    def _import_invoice_ubl_cii(self, invoice, file_data, new=False):
+        """
+        :param account.move invoice:
+        """
+        return self._ubl_import_invoice(invoice, file_data, new=new)
+>>>>>>> 8b2d736b2e51535ab9594a3a212018f5158746c2
