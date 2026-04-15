@@ -134,7 +134,7 @@ export class CompanySelector {
     _getBranches(companyId) {
         return getCompany(companyId).child_ids || [];
     }
-    
+
     _isCompanyAllowed(companyId) {
         return user.allowedCompanies.some((c) => c.id == companyId);
     }
@@ -314,6 +314,27 @@ export class SwitchCompanyMenu extends Component {
         this.state.searchFilter = ev.target.value;
         this.state.showFilter = true;
         this.state.visibleCompanies = this.computeVisibleCompanies();
+
+        // Prevent mouse hover from stealing focus on search input
+        // Blur the active item, refocus the search input, and temporarily disable
+        // mouse events on the menu so the DOM re-render doesn't trigger a fake hover
+        const currentFocus = document.activeElement;
+        if (currentFocus && currentFocus.closest(".o-navigable")) {
+            currentFocus.blur();
+        }
+
+        this.searchInputRef.el.focus();
+
+        const menuEl = this.searchInputRef.el?.closest(".dropdown-menu");
+        if (menuEl) {
+            menuEl.style.pointerEvents = "none";
+            clearTimeout(this.hoverTimeout);
+            this.hoverTimeout = setTimeout(() => {
+                if (menuEl) {
+                    menuEl.style.pointerEvents = "auto";
+                }
+            }, 100);
+        }
     }
 
     matchSearch(companyName) {
