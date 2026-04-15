@@ -5,6 +5,7 @@ import { escapeRegExp } from "@web/core/utils/strings";
 import { useService, useAutofocus } from '@web/core/utils/hooks';
 import { MediaDialog } from '@web_editor/components/media_dialog/media_dialog';
 import { WebsiteDialog } from './dialog';
+import { isSvgImage } from '@website/js/utils';
 import { Component, useState, reactive, onMounted, onWillStart, useEffect } from "@odoo/owl";
 
 // This replaces \b, because accents(e.g. à, é) are not seen as word boundaries.
@@ -27,6 +28,7 @@ class ImageSelector extends Component {
     setup() {
         this.website = useService('website');
         this.dialogs = useService('dialog');
+        this.notification = useService("notification");
 
         this.seoContext = useState(seoContext);
 
@@ -95,12 +97,18 @@ class ImageSelector extends Component {
 
     openMediaDialog() {
         this.dialogs.add(MediaDialog, {
-            // onlyImages: true,
+            onlyImages: true,
             resModel: 'ir.ui.view',
             useMediaLibrary: true,
             save: image => {
-                let existingImage;
                 const src = image.getAttribute('src');
+                if (isSvgImage(src)) {
+                    this.notification.add(_t("SVG images are not supported. Please select a PNG, JPG, WEBP, or GIF"), {
+                        type: "danger",
+                    });
+                    return;
+                }
+                let existingImage;
                 this.state.images = this.state.images.map(img => {
                     img.active = false;
                     if (img.src === src) {
@@ -428,8 +436,8 @@ export class OptimizeSEODialog extends Component {
     getImages() {
         const imageEls = this.pageDocumentElement.querySelectorAll('#wrap img');
         return [...new Set(Array.from(imageEls)
-                .filter(img => img.naturalHeight > 200 && img.naturalWidth > 200)
-                .map(({src}) => (src))
+                .filter(img => img.naturalHeight > 200 && img.naturalWidth > 200 && !isSvgImage(img.getAttribute("src")))
+                .map(({src}) => src)
             )];
     }
 
