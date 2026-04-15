@@ -169,6 +169,7 @@ For more specific needs, you may also assign custom-defined actions
             'mail/static/src/discuss/**/web/**/*',
             ('remove', 'mail/static/src/discuss/**/*.dark.scss'),
             'mail/static/src/views/fields/**/*',
+            'mail/static/src/editor/**/*',
             ('remove', 'mail/static/src/views/web/activity/**'),
             'mail/static/src/convert_inline/**/*',
         ],
