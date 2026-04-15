@@ -1,6 +1,16 @@
+<<<<<<< a84777bc974e5d9352dde629492241c78bb7eaa8
 import { BaseOptionComponent } from "@html_builder/core/base_option_component";
 import { useDomState } from "@html_builder/core/utils";
 import { getImageSrc, getMimetype } from "@html_editor/utils/image";
+||||||| 3b9e5bb8f71eb8ad7cf906629337ed7949143b35
+import { BaseOptionComponent, useDomState } from "@html_builder/core/utils";
+import { getImageSrc, getMimetype } from "@html_editor/utils/image";
+=======
+import { BaseOptionComponent, useDomState } from "@html_builder/core/utils";
+import { getMimetypeBeforeShape } from "@html_builder/utils/image";
+import { isImageSupportedForProcessing } from "@html_editor/main/media/image_post_process_plugin";
+import { getImageSrc } from "@html_editor/utils/image";
+>>>>>>> c76d451f17c67bd3782071b7eb4b62b64e5d3733
 import { clamp } from "@web/core/utils/numbers";
 
 export class ImageFormatOption extends BaseOptionComponent {
@@ -23,15 +33,14 @@ export class ImageFormatOption extends BaseOptionComponent {
                 this.computeMaxDisplayWidth.bind(this)
             );
             const hasSrc = !!getImageSrc(editingElement);
-            const mimetype =
-                editingElement.dataset.formatMimetype ||
-                editingElement.dataset.mimetypeBeforeConversion ||
-                getMimetype(editingElement);
+            const mimetype = await getMimetypeBeforeShape(editingElement);
             const compressionUnsupported =
                 mimetype === "image/webp" && this.webpCompressionUnuspported();
+            const showFormat = await isImageSupportedForProcessing(editingElement, mimetype);
             return {
                 showQuality: ["image/jpeg", "image/webp"].includes(mimetype),
                 compressionUnsupported: compressionUnsupported,
+                showFormat,
                 formats: hasSrc ? formats : [],
             };
         });

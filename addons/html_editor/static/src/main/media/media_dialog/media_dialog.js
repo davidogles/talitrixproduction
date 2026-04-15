@@ -160,6 +160,183 @@ export class MediaDialog extends Component {
         this.props.extraTabs.forEach((tab) => this.addTab(tab));
     }
 
+<<<<<<< a84777bc974e5d9352dde629492241c78bb7eaa8
+||||||| 3b9e5bb8f71eb8ad7cf906629337ed7949143b35
+    /**
+     * Render the selected media for insertion in the editor
+     *
+     * @param {Array<Object>} selectedMedia
+     * @returns {Array<HTMLElement>}
+     */
+    async renderMedia(selectedMedia) {
+        const elements = await this.tabs[this.state.activeTab].Component.createElements(
+            selectedMedia,
+            { orm: this.orm }
+        );
+        elements.forEach((element) => {
+            if (this.props.media) {
+                element.classList.add(...this.props.media.classList);
+                const style = this.props.media.getAttribute("style");
+                if (style) {
+                    element.setAttribute("style", style);
+                }
+                if (this.state.activeTab === TABS.IMAGES.id) {
+                    if (this.props.media.dataset.shape) {
+                        element.dataset.shape = this.props.media.dataset.shape;
+                    }
+                    if (this.props.media.dataset.shapeColors) {
+                        element.dataset.shapeColors = this.props.media.dataset.shapeColors;
+                    }
+                    if (this.props.media.dataset.shapeFlip) {
+                        element.dataset.shapeFlip = this.props.media.dataset.shapeFlip;
+                    }
+                    if (this.props.media.dataset.shapeRotate) {
+                        element.dataset.shapeRotate = this.props.media.dataset.shapeRotate;
+                    }
+                    if (this.props.media.dataset.hoverEffect) {
+                        element.dataset.hoverEffect = this.props.media.dataset.hoverEffect;
+                    }
+                    if (this.props.media.dataset.hoverEffectColor) {
+                        element.dataset.hoverEffectColor =
+                            this.props.media.dataset.hoverEffectColor;
+                    }
+                    if (this.props.media.dataset.hoverEffectStrokeWidth) {
+                        element.dataset.hoverEffectStrokeWidth =
+                            this.props.media.dataset.hoverEffectStrokeWidth;
+                    }
+                    if (this.props.media.dataset.hoverEffectIntensity) {
+                        element.dataset.hoverEffectIntensity =
+                            this.props.media.dataset.hoverEffectIntensity;
+                    }
+                }
+            }
+            for (const otherTab of Object.keys(this.tabs).filter(
+                (key) => key !== this.state.activeTab
+            )) {
+                for (const property of this.tabs[otherTab].Component.mediaSpecificStyles) {
+                    element.style.removeProperty(property);
+                }
+                element.classList.remove(...this.tabs[otherTab].Component.mediaSpecificClasses);
+                const extraClassesToRemove = [];
+                for (const name of this.tabs[otherTab].Component.mediaExtraClasses) {
+                    if (typeof name === "string") {
+                        extraClassesToRemove.push(name);
+                    } else {
+                        // Regex
+                        for (const className of element.classList) {
+                            if (className.match(name)) {
+                                extraClassesToRemove.push(className);
+                            }
+                        }
+                    }
+                }
+                // Remove classes that do not also exist in the target type.
+                element.classList.remove(
+                    ...extraClassesToRemove.filter((candidateName) => {
+                        for (const name of this.tabs[this.state.activeTab].Component
+                            .mediaExtraClasses) {
+                            if (typeof name === "string") {
+                                if (candidateName === name) {
+                                    return false;
+                                }
+                            } else {
+                                // Regex
+                                if (candidateName.match(name)) {
+                                    return false;
+                                }
+                            }
+                        }
+                        return true;
+                    })
+                );
+            }
+
+            element.classList.add(...this.extraClassesToAdd());
+
+            element.classList.remove(...this.initialIconClasses);
+            element.classList.remove("o_modified_image_to_save");
+            element.classList.remove("oe_edited_link");
+            element.classList.add(
+                ...this.tabs[this.state.activeTab].Component.mediaSpecificClasses
+            );
+        });
+        return elements;
+    }
+
+=======
+    /**
+     * Render the selected media for insertion in the editor
+     *
+     * @param {Array<Object>} selectedMedia
+     * @returns {Array<HTMLElement>}
+     */
+    async renderMedia(selectedMedia) {
+        const elements = await this.tabs[this.state.activeTab].Component.createElements(
+            selectedMedia,
+            { orm: this.orm }
+        );
+        elements.forEach((element) => {
+            if (this.props.media) {
+                element.classList.add(...this.props.media.classList);
+                const style = this.props.media.getAttribute("style");
+                if (style) {
+                    element.setAttribute("style", style);
+                }
+            }
+            for (const otherTab of Object.keys(this.tabs).filter(
+                (key) => key !== this.state.activeTab
+            )) {
+                for (const property of this.tabs[otherTab].Component.mediaSpecificStyles) {
+                    element.style.removeProperty(property);
+                }
+                element.classList.remove(...this.tabs[otherTab].Component.mediaSpecificClasses);
+                const extraClassesToRemove = [];
+                for (const name of this.tabs[otherTab].Component.mediaExtraClasses) {
+                    if (typeof name === "string") {
+                        extraClassesToRemove.push(name);
+                    } else {
+                        // Regex
+                        for (const className of element.classList) {
+                            if (className.match(name)) {
+                                extraClassesToRemove.push(className);
+                            }
+                        }
+                    }
+                }
+                // Remove classes that do not also exist in the target type.
+                element.classList.remove(
+                    ...extraClassesToRemove.filter((candidateName) => {
+                        for (const name of this.tabs[this.state.activeTab].Component
+                            .mediaExtraClasses) {
+                            if (typeof name === "string") {
+                                if (candidateName === name) {
+                                    return false;
+                                }
+                            } else {
+                                // Regex
+                                if (candidateName.match(name)) {
+                                    return false;
+                                }
+                            }
+                        }
+                        return true;
+                    })
+                );
+            }
+
+            element.classList.add(...this.extraClassesToAdd());
+
+            element.classList.remove(...this.initialIconClasses);
+            element.classList.remove("o_modified_image_to_save");
+            element.classList.remove("oe_edited_link");
+            element.classList.add(
+                ...this.tabs[this.state.activeTab].Component.mediaSpecificClasses
+            );
+        });
+        return elements;
+    }
+
+>>>>>>> c76d451f17c67bd3782071b7eb4b62b64e5d3733
     extraClassesToAdd() {
         return [];
     }

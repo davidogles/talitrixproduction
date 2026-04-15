@@ -3,10 +3,18 @@ import { useDomState } from "@html_builder/core/utils";
 import { isImageSupportedForStyle } from "@html_builder/plugins/image/replace_media_option";
 import { registry } from "@web/core/registry";
 
+<<<<<<< a84777bc974e5d9352dde629492241c78bb7eaa8
 /**
  * @typedef {((el: HTMLElement) => boolean | undefined)[]} can_have_hover_effect_predicates
  */
 
+||||||| 3b9e5bb8f71eb8ad7cf906629337ed7949143b35
+/**
+ * @typedef {((el: HTMLElement) => Promise<boolean>)[]} hover_effect_allowed_predicates
+ */
+
+=======
+>>>>>>> c76d451f17c67bd3782071b7eb4b62b64e5d3733
 export class AnimateOption extends BaseOptionComponent {
     static id = "animate_option";
     static template = "website.AnimateOption";
@@ -81,11 +89,21 @@ export class AnimateOption extends BaseOptionComponent {
 
         return hasDirection;
     }
+    // This is done as a stable fix
+    // TODO: remove in master
     async canHaveHoverEffect(el) {
+<<<<<<< a84777bc974e5d9352dde629492241c78bb7eaa8
         const proms = this.getResource("hover_effect_image_dataset_providers").map((p) => p(el));
         const datasets = await Promise.all(proms);
         const dataset = Object.assign({}, ...datasets);
         return this.checkPredicates("can_have_hover_effect_predicates", el, dataset) ?? false;
+||||||| 3b9e5bb8f71eb8ad7cf906629337ed7949143b35
+        const proms = this.getResource("hover_effect_allowed_predicates").map((p) => p(el));
+        const settledProms = await Promise.all(proms);
+        return settledProms.length && settledProms.every(Boolean);
+=======
+        return this.dependencies.animateOption.canHaveHoverEffect(el);
+>>>>>>> c76d451f17c67bd3782071b7eb4b62b64e5d3733
     }
 }
 

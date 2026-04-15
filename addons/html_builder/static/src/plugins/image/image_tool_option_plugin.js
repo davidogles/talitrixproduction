@@ -1,13 +1,56 @@
-import { cropperDataFieldsWithAspectRatio, loadImage } from "@html_editor/utils/image_processing";
+import {
+    cropperDataFieldsWithAspectRatio,
+    loadImage,
+    loadImageInfo,
+} from "@html_editor/utils/image_processing";
 import { registry } from "@web/core/registry";
 import { Plugin } from "@html_editor/plugin";
+<<<<<<< a84777bc974e5d9352dde629492241c78bb7eaa8
 import { searchSupportedParentLinkEl } from "./replace_media_option";
+||||||| 3b9e5bb8f71eb8ad7cf906629337ed7949143b35
+import { ImageToolOption } from "./image_tool_option";
+import { VideoSizeOption } from "./video_size_option";
+import { isImageCorsProtected } from "@html_editor/utils/image";
+import { withSequence } from "@html_editor/utils/resource";
+import {
+    REPLACE_MEDIA,
+    IMAGE_TOOL,
+    ALIGNMENT_STYLE_PADDING,
+} from "@html_builder/utils/option_sequence";
+import {
+    ReplaceMediaOption,
+    searchSupportedParentLinkEl,
+    socialMediaElementsSelector,
+} from "./replace_media_option";
+=======
+import { ImageToolOption } from "./image_tool_option";
+import { VideoSizeOption } from "./video_size_option";
+import { getFetchedMimetype, isImageCorsProtected } from "@html_editor/utils/image";
+import { withSequence } from "@html_editor/utils/resource";
+import {
+    REPLACE_MEDIA,
+    IMAGE_TOOL,
+    ALIGNMENT_STYLE_PADDING,
+} from "@html_builder/utils/option_sequence";
+import {
+    ReplaceMediaOption,
+    searchSupportedParentLinkEl,
+    socialMediaElementsSelector,
+} from "./replace_media_option";
+>>>>>>> c76d451f17c67bd3782071b7eb4b62b64e5d3733
 import { computeMaxDisplayWidth } from "@html_builder/plugins/image/image_format_option";
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { ClassAction } from "@html_builder/core/core_builder_action_plugin";
 import { selectElements } from "@html_editor/utils/dom_traversal";
 import { isCSSColor } from "@web/core/utils/colors";
 import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
+<<<<<<< a84777bc974e5d9352dde629492241c78bb7eaa8
+||||||| 3b9e5bb8f71eb8ad7cf906629337ed7949143b35
+import { BaseOptionComponent } from "@html_builder/core/utils";
+=======
+import { BaseOptionComponent } from "@html_builder/core/utils";
+import { isImageSupportedForProcessing } from "@html_editor/main/media/image_post_process_plugin";
+>>>>>>> c76d451f17c67bd3782071b7eb4b62b64e5d3733
 
 const IMAGE_LINK_ALIGN_CLASSES = ["mx-auto", "ms-auto", "me-auto"];
 
@@ -37,44 +80,32 @@ export class ImageToolOptionPlugin extends Plugin {
         on_will_save_media_dialog_handlers: async (elements, { node }) => {
             for (const image of elements) {
                 if (image && image.tagName === "IMG") {
+                    const imgInfo = await loadImageInfo(image);
+                    if (!imgInfo.originalSrc || !imgInfo.originalId) {
+                        return;
+                    }
+                    const isImgSupportedForProcessing = await isImageSupportedForProcessing(
+                        image,
+                        await getFetchedMimetype(image, imgInfo)
+                    );
+                    const newDataset = {};
+                    if (isImgSupportedForProcessing) {
+                        newDataset.formatMimetype =
+                            this.config.defaultImageMimetype ?? "image/webp";
+                        const original = await loadImage(imgInfo.originalSrc);
+                        const maxWidth = image.dataset.width
+                            ? image.naturalWidth
+                            : original.naturalWidth;
+                        const optimizedWidth = Math.min(
+                            maxWidth,
+                            computeMaxDisplayWidth(node || this.editable)
+                        );
+                        newDataset.resizeWidth = optimizedWidth;
+                    }
                     const updateImageAttributes =
                         await this.dependencies.imagePostProcess.processImage({
                             img: image,
-                            newDataset: {
-                                formatMimetype: this.config.defaultImageMimetype ?? "image/webp",
-                            },
-                            // TODO Using a callback is currently needed to avoid
-                            // the extra RPC that would occur if loadImageInfo was
-                            // called before processImage as well. This flow can be
-                            // simplified if image infos are somehow cached.
-                            onImageInfoLoaded: async (dataset) => {
-                                if (!dataset.originalSrc || !dataset.originalId) {
-                                    return true;
-                                }
-                                const original = await loadImage(dataset.originalSrc);
-                                const maxWidth = dataset.width
-                                    ? image.naturalWidth
-                                    : original.naturalWidth;
-                                const optimizedWidth = Math.min(
-                                    maxWidth,
-                                    computeMaxDisplayWidth(node || this.editable)
-                                );
-                                if (
-                                    !["image/gif", "image/svg+xml"].includes(
-                                        dataset.mimetypeBeforeConversion
-                                    )
-                                ) {
-                                    // Convert to recommended format and width.
-                                    dataset.resizeWidth = optimizedWidth;
-                                } else if (
-                                    dataset.shape &&
-                                    dataset.mimetypeBeforeConversion !== "image/gif"
-                                ) {
-                                    dataset.resizeWidth = optimizedWidth;
-                                } else {
-                                    return true;
-                                }
-                            },
+                            newDataset,
                         });
                     updateImageAttributes();
                 }
