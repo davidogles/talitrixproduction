@@ -9,7 +9,7 @@ const VIEW_IN_BROWSWER_SNIPPET_NAME = "s_mail_block_header_view";
 export class ViewInBrowserOptionPlugin extends Plugin {
     static id = "viewInBrowserOptionPlugin";
     static shared = ["getViewInBrowserLink", "insertViewInBrowserLink", "removeViewInBrowserLink"];
-    static dependencies = ["history"];
+    static dependencies = ["history", "color"];
 
     resources = {
         builder_actions: {
@@ -31,8 +31,16 @@ export class ViewInBrowserOptionPlugin extends Plugin {
 
         const layoutElement = this.editable.querySelector(`.${LAYOUT_CLASS}`);
         const linkElement = this.snippet.content.cloneNode(true);
-        linkElement.style.backgroundColor = getComputedStyle(layoutElement).backgroundColor;
+        let color = layoutElement
+            ? this.dependencies.color.getColorCombination(layoutElement, {})
+            : null;
+        if (!color && layoutElement?.style.backgroundColor) {
+            ({ backgroundColor: color } = this.dependencies.color.getElementColors(layoutElement));
+        }
         this.editable.querySelector(".o_mail_wrapper_td").prepend(linkElement);
+        if (color) {
+            this.dependencies.color.colorElement(linkElement, color, "backgroundColor");
+        }
         this.dependencies.history.addStep();
     }
 
