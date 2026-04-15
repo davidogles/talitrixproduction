@@ -35,7 +35,9 @@
                         />
                         <div t-else="">
                             <BuilderButton
-                                className="'fa fa-fw fa-minus text-danger bg-transparent border-0'"
+                                className="'text-danger bg-transparent border-0'"
+                                icon="'remove'"
+                                iconClass="'oi-fw'"
                                 title.translate="Remove link"
                                 action="'deleteSocialMediaLink'"
                                 applyTo="`a:nth-of-type(${item.domPosition})`"
@@ -54,7 +56,7 @@
 
 <t t-name="website.example_social_media_link">
     <a href="https://www.example.com" target="_blank" aria-label="example">
-        <i class="fa rounded shadow-sm o_editable_media fa-pencil"/>
+        <i class="oi rounded shadow-sm o_editable_media" data-icon="edit"/>
     </a>
 </t>
 
