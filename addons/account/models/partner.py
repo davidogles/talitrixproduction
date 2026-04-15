@@ -13,9 +13,9 @@ from odoo.fields import Domain
 from odoo.tools import SQL, unique
 from odoo.addons.account.models.account_move import BYPASS_LOCK_CHECK
 from odoo.addons.account.tools.partner_identifiers import (
+    get_additional_identifiers_metadata_of_country,
     get_deduced_identifiers,
     get_identifier_metadata,
-    get_additional_identifiers_metadata_of_country,
     get_tin_metadata_of_country,
     validate_identifier,
     validation_error_message,
@@ -1182,17 +1182,6 @@ class ResPartner(models.Model):
     def _compute_duplicate_bank_partner_ids(self):
         for partner in self:
             partner.duplicate_bank_partner_ids = partner.bank_ids.duplicate_bank_partner_ids
-
-    @api.depends('country_id')
-    def _compute_company_registry_placeholder(self):
-        """ Provides a dynamic placeholder on the company registry field for countries that may need it. """
-        for partner in self:
-            partner.company_registry_placeholder = ''
-            if partner.country_id:
-                # FIXME use a helper to retrieve label of identifier
-                identifiers = partner.get_available_additional_identifiers_metadata(partner.country_id.code)
-                if identifiers:
-                    partner.company_registry_placeholder = next(iter(identifiers.values())).get('placeholder', '')
 
     def _compute_account_move_count(self):
         # retrieve all children partners and prefetch 'parent_id' on them
