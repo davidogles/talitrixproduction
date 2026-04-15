@@ -63,7 +63,7 @@ class AccountMoveSend(models.AbstractModel):
             or 'vn_sinvoice_send' in invoice_data['extra_edis']
         )
         # In case we already have a json file existing on the invoice, we skip regenerating it.
-        if need_file and not invoice.l10n_vn_edi_sinvoice_file:
+        if need_file and not invoice.l10n_vn_edi_sinvoice_file_id:
             errors = invoice._l10n_vn_edi_check_invoice_configuration()
             if not errors:
                 json_data = invoice._l10n_vn_edi_generate_invoice_json()
@@ -73,7 +73,7 @@ class AccountMoveSend(models.AbstractModel):
                     'mimetype': 'application/json',
                     'res_model': invoice._name,
                     'res_id': invoice.id,
-                    'res_field': 'l10n_vn_edi_sinvoice_file',  # Binary field
+                    'res_field': 'l10n_vn_edi_sinvoice_file_id',
                 }]
             else:
                 invoice_data['error'] = {
@@ -96,8 +96,8 @@ class AccountMoveSend(models.AbstractModel):
                     if 'sinvoice_attachments' in invoice_data:
                         json_data = json.loads(invoice_data['sinvoice_attachments'][0]['raw'].decode('utf-8'))
                     # If the invoice was downloaded but not sent, the json file could already be there.
-                    elif invoice.l10n_vn_edi_sinvoice_file:
-                        json_data = json.loads(invoice.l10n_vn_edi_sinvoice_file.content)
+                    elif invoice.l10n_vn_edi_sinvoice_file_id:
+                        json_data = json.loads(invoice.l10n_vn_edi_sinvoice_file_id.raw.decode('utf-8'))
                     # If we don't have the file data and the file, we will regenerate it.
                     else:
                         self._generate_sinvoice_file_date(invoice, invoice_data)
@@ -124,12 +124,9 @@ class AccountMoveSend(models.AbstractModel):
             # Handle the json file, and create it if it does not yet exist. This can be done without sending to the EDI.
             json_file_data = [file for file in invoice_data.get('sinvoice_attachments', []) if file['mimetype'] == 'application/json']
 
-            if not invoice.l10n_vn_edi_sinvoice_file and json_file_data:
-                self.env['ir.attachment'].with_user(SUPERUSER_ID).create(json_file_data)
-                invoice.invalidate_recordset(fnames=[
-                    'l10n_vn_edi_sinvoice_file_id',
-                    'l10n_vn_edi_sinvoice_file',
-                ])
+            if not invoice.l10n_vn_edi_sinvoice_file_id and json_file_data:
+                attachment = self.env['ir.attachment'].with_user(SUPERUSER_ID).create(json_file_data)
+                invoice.l10n_vn_edi_sinvoice_file_id = attachment
 
             if invoice.l10n_vn_edi_invoice_state != 'sent':
                 continue

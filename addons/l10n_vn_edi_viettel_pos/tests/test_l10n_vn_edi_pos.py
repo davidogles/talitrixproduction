@@ -94,9 +94,9 @@ class TestVNEDIPOS(TestVNEDI, TestPointOfSaleHttpCommon):
                 'l10n_vn_edi_invoice_state': 'sent',
             }]
         )
-        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_xml_file, False)
-        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_pdf_file, False)
-        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_file, False)
+        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_xml_file_id, False)
+        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_pdf_file_id, False)
+        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_file_id, False)
 
     @freeze_time('2024-01-01')
     def test_invoice_refund(self):
@@ -122,9 +122,9 @@ class TestVNEDIPOS(TestVNEDI, TestPointOfSaleHttpCommon):
                 'l10n_vn_edi_invoice_state': 'sent',
             }]
         )
-        self.assertNotEqual(refund_invoice.l10n_vn_edi_sinvoice_xml_file, False)
-        self.assertNotEqual(refund_invoice.l10n_vn_edi_sinvoice_pdf_file, False)
-        self.assertNotEqual(refund_invoice.l10n_vn_edi_sinvoice_file, False)
+        self.assertNotEqual(refund_invoice.l10n_vn_edi_sinvoice_xml_file_id, False)
+        self.assertNotEqual(refund_invoice.l10n_vn_edi_sinvoice_pdf_file_id, False)
+        self.assertNotEqual(refund_invoice.l10n_vn_edi_sinvoice_file_id, False)
 
     @freeze_time('2024-01-01')
     def test_fetch_invoice_files(self):
@@ -139,28 +139,28 @@ class TestVNEDIPOS(TestVNEDI, TestPointOfSaleHttpCommon):
         # Clear the files so we can verify that fetch_invoice_files re-fetches them
         invoice.l10n_vn_edi_sinvoice_pdf_file_id.unlink()
         invoice.l10n_vn_edi_sinvoice_xml_file_id.unlink()
-        self.assertFalse(invoice.l10n_vn_edi_sinvoice_pdf_file)
-        self.assertFalse(invoice.l10n_vn_edi_sinvoice_xml_file)
+        self.assertFalse(invoice.l10n_vn_edi_sinvoice_pdf_file_id)
+        self.assertFalse(invoice.l10n_vn_edi_sinvoice_xml_file_id)
 
         pdf_response = ({
             'name': 'sinvoice.pdf',
             'mimetype': 'application/pdf',
             'raw': b'pdf file',
-            'res_field': 'l10n_vn_edi_sinvoice_pdf_file',
+            'res_field': 'l10n_vn_edi_sinvoice_pdf_file_id',
         }, "")
         xml_response = ({
             'name': 'sinvoice.xml',
             'mimetype': 'application/xml',
             'raw': b'xml file',
-            'res_field': 'l10n_vn_edi_sinvoice_xml_file',
+            'res_field': 'l10n_vn_edi_sinvoice_xml_file_id',
         }, "")
 
         with patch('odoo.addons.l10n_vn_edi_viettel.models.account_move.AccountMove._l10n_vn_edi_fetch_invoice_pdf_file_data', return_value=pdf_response), \
              patch('odoo.addons.l10n_vn_edi_viettel.models.account_move.AccountMove._l10n_vn_edi_fetch_invoice_xml_file_data', return_value=xml_response):
             invoice.l10n_vn_edi_fetch_invoice_files()
 
-        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_pdf_file, False)
-        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_xml_file, False)
+        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_pdf_file_id, False)
+        self.assertNotEqual(invoice.l10n_vn_edi_sinvoice_xml_file_id, False)
 
     @freeze_time('2024-01-01')
     def test_fetch_invoice_files_not_sent_raises(self):
