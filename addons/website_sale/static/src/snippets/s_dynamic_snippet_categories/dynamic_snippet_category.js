@@ -64,4 +64,4 @@ registry
 
 registry
     .category("public.interactions.preview")
-    .add('website_sale.dynamic_snippet_category', {Interaction: DynamicSnippetCategory});
+    .add("website_sale.dynamic_snippet_category", { Interaction: DynamicSnippetCategory });
