@@ -1,0 +1,63 @@
+.o_expense_list_preview {
+    .o_content {
+        position: relative;
+        overflow-x: hidden;
+        transition: padding-right 0.3s ease;
+        padding-right: 0;
+    }
+
+    .o_content:has(> .o_attachment_preview:not(.hidden)) {
+        padding-right: 33%;
+    }
+
+    .o_content > .o_attachment_preview {
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: 33%;
+        z-index: 100;
+
+        background-color: var(--o-view-background-color);
+        color: var(--o-view-text-color);
+        border-left: 1px solid var(--o-border-color);
+
+        transition: transform 0.3s ease;
+
+        &.hidden {
+            transform: translateX(100%);
+        }
+    }
+
+    .o_attachment_control.toggle {
+        position: absolute;
+        right: 33%;
+        top: 50%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        z-index: 101;
+        padding: 15px 5px 15px 10px;
+        background-color: var(--o-view-background-color);
+        color: var(--o-view-text-color);
+        border: 1px solid var(--o-border-color);
+        border-right: none;
+        border-radius: 30px 0 0 30px;
+        box-shadow: -3px 0 5px rgba(0,0,0,0.08);
+
+        transition: right 0.3s ease;
+
+        &::after {
+            content: '\00BB';
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+    }
+
+    .o_content:has(> .o_attachment_preview.hidden) .o_attachment_control.toggle,
+    .o_content:not(:has(> .o_attachment_preview)) .o_attachment_control.toggle {
+        right: 0;
+        &::after {
+            content: '\00AB';
+        }
+    }
+}
