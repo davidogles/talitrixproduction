@@ -41,3 +41,22 @@ test("fastValidate", async () => {
     expect(order.state).toBe("paid");
     expect(order.amount_paid).toBe(3.45);
 });
+
+test("floating orders can be switched", async () => {
+    const store = await setupPosEnv();
+    const product1 = store.models["product.template"].get(5);
+    const product2 = store.models["product.template"].get(6);
+
+    const order1 = store.addNewOrder();
+    await store.addLineToOrder({ product_tmpl_id: product1, qty: 2 }, order1);
+
+    const order2 = store.addNewOrder();
+    await store.addLineToOrder({ product_tmpl_id: product2, qty: 2 }, order2);
+
+    store.setOrder(order1);
+    expect(store.getOrder().lines[0].qty).toBe(2);
+
+    store.setOrder(order2);
+    expect(store.getOrder().lines[0].qty).toBe(2);
+    expect(store.getOrder().lines[0].product_id.id).not.toBe(order1.lines[0].product_id.id);
+});
