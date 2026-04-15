@@ -247,9 +247,10 @@ class MailingMailing(models.Model):
     )
 
     def _order_field_to_sql(self, table, field_expr, direction, nulls):
-        """Override the ORDER BY logic for the `state` field.
-        """
+        """Override the ORDER BY logic for the `state` field."""
         if field_expr == "state":
+            sql_field = table.state
+            table._query._order_groupby.append(sql_field)
             return SQL("""
                 CASE %s
                     WHEN 'draft' THEN 1
@@ -258,7 +259,7 @@ class MailingMailing(models.Model):
                     WHEN 'done' THEN 4
                     ELSE 99
                 END %s %s
-            """, table.state, direction, nulls)
+            """, sql_field, direction, nulls)
 
         return super()._order_field_to_sql(table, field_expr, direction, nulls)
 
