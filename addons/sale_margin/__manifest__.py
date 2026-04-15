@@ -12,7 +12,7 @@ Price and Cost Price.
     """,
     "depends": ["sale_management"],
     "demo": ["data/sale_margin_demo.xml"],
-    "data": ["views/sale_order_views.xml", "report/sale_report_views.xml"],
+    "data": ["views/sale_order_views.xml", "views/sale_order_line_views.xml"],
     "author": "Odoo S.A.",
     "license": "LGPL-3",
 }
