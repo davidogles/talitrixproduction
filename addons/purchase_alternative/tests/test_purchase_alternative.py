@@ -111,15 +111,15 @@ class TestPurchaseAlternative(TestPurchaseAlternativeCommon):
         pos = self.env['purchase.order'].browse(pos)
         po_1, po_2, po_3, po_4, po_5 = pos
 
-        po_1.alternative_po_ids |= po_2
-        po_3.alternative_po_ids |= po_4
+        po_1.alternative_po_ids = [Command.link(po_2.id)]
+        po_3.alternative_po_ids = [Command.link(po_4.id)]
         groups = self.env['purchase.order.group'].search([('order_ids', 'in', pos.ids)])
         self.assertEqual(len(po_1.alternative_po_ids), 2, "PO1 and PO2 should only be linked to each other")
         self.assertEqual(len(po_3.alternative_po_ids), 2, "PO3 and PO4 should only be linked to each other")
         self.assertEqual(len(groups), 2, "There should only be 2 groups: (PO1,PO2) and (PO3,PO4)")
 
         # link non-linked PO to already linked PO
-        po_5.alternative_po_ids |= po_4
+        po_5.alternative_po_ids = [Command.link(po_4.id)]
         groups = self.env['purchase.order.group'].search([('order_ids', 'in', pos.ids)])
         self.assertEqual(len(po_3.alternative_po_ids), 3, "PO3 should now be linked to PO4 and PO5")
         self.assertEqual(len(po_4.alternative_po_ids), 3, "PO4 should now be linked to PO3 and PO5")
@@ -127,7 +127,7 @@ class TestPurchaseAlternative(TestPurchaseAlternativeCommon):
         self.assertEqual(len(groups), 2, "There should only be 2 groups: (PO1,PO2) and (PO3,PO4,PO5)")
 
         # link already linked PO to already linked PO
-        po_5.alternative_po_ids |= po_1
+        po_5.alternative_po_ids = [Command.link(po_1.id)]
         groups = self.env['purchase.order.group'].search([('order_ids', 'in', pos.ids)])
         self.assertEqual(len(po_1.alternative_po_ids), 5, "All 5 POs should be linked to each other now")
         self.assertEqual(len(groups), 1, "There should only be 1 group containing all 5 POs (other group should have auto-deleted")
