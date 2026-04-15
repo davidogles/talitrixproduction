@@ -6,6 +6,7 @@ from odoo import api, fields, models
 
 class LinkTracker(models.Model):
     _inherit = "link.tracker"
+    _rec_name = "url"
 
     mass_mailing_id = fields.Many2one('mailing.mailing', string='Mass Mailing')
 
