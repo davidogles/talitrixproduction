@@ -423,6 +423,32 @@ class TestTraceability(TestMrpCommon):
         self.assertEqual(lot_B03.product_qty, 15)
         self.assertEqual(productA.qty_available, 15)
 
+    def test_tracked_and_manual_reservation(self):
+        """ Ensure that, on a MO when we have a component tracked by lot and reservation methode set as manual,
+        when we start an operation, the component does not automatically get reserved.
+        """
+        stock_location = self.env.ref('stock.stock_location_stock')
+        stock_location.warehouse_id.manu_type_id.reservation_method = 'manual'
+        self.product_4.tracking = 'lot'
+        lot_1, lot_2 = self.env['stock.lot'].create([{
+            'name': 'lot %s' % i,
+            'product_id': self.product_4.id,
+        } for i in [1, 2]])
+
+        self.env['stock.quant']._update_available_quantity(self.product_4, stock_location, 20, lot_id=lot_1)
+        self.env['stock.quant']._update_available_quantity(self.product_4, stock_location, 20, lot_id=lot_2)
+
+        # Produce 1 x product_5
+        mo = self.env['mrp.production'].create({
+            'product_id': self.product_5.id,
+            'product_qty': 1,
+            'bom_id': self.bom_2.id,
+        })
+        mo.action_confirm()
+        self.assertFalse(mo.move_raw_ids[0].lot_ids)
+        mo.workorder_ids.button_start()
+        self.assertFalse(mo.move_raw_ids[0].lot_ids)
+
     def test_last_delivery_traceability(self):
         """
         Suppose this structure (-> means 'produces')
