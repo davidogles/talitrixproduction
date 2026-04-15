@@ -34,6 +34,9 @@ class AccountAnalyticLine(models.Model):
                 ('order_partner_id.commercial_partner_id', '=', unquote('commercial_partner_id')),
             ],
         ])
+        # Note: we need to return domain as string for the dynamic `commercial_partner_id`
+        # value to be correctly evaluated on user-side.
+        return str(domain)
 
     billable_type = fields.Selection(selection_add=TIMESHEET_BILLABLE_TYPES)
     commercial_partner_id = fields.Many2one('res.partner', compute="_compute_commercial_partner")
