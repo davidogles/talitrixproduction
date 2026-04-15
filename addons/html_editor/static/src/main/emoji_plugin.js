@@ -177,6 +177,13 @@ export class EmojiPlugin extends Plugin {
 
         const selection = this.dependencies.selection.getEditableSelection();
         const searchTerm = this.searchNode.nodeValue.slice(this.offset, selection.endOffset) || "";
+        // Do not open the emoji suggestion list if the search term contains a
+        // space. A space indicates the user has moved past the shortcode context
+        // (e.g. ":<space>" or ":t<space>" should not trigger the popover).
+        if (/\s/.test(searchTerm)) {
+            this.emojiListOverlay.close();
+            return;
+        }
         const emojis = fuzzyLookup(searchTerm, emojiLoader.emojis, (e) =>
             [e.name].concat(e.shortcodes, e.keywords)
         ).slice(0, 8);
