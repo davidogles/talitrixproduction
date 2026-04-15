@@ -23,12 +23,14 @@ export class PosPayment extends Base {
             ? {
                   qrCode: this.uiState.qrCode,
                   amount: this.getAmount(),
+                  provider: this.payment_provider,
                   isCustomerDisplay: true,
                   footer: false,
               }
             : {
                   qrCode: this.qr_code,
                   amount: formatCurrency(this.getAmount(), this.pos_order_id.currency),
+                  provider: this.payment_provider,
               };
     }
 
@@ -47,19 +49,19 @@ export class PosPayment extends Base {
      * Kept in snake_case for consistency with existing model fields.
      */
     get payment_provider() {
-        return this.payment_method_id.payment_provider;
+        return this.payment_method_id?.payment_provider || undefined;
     }
 
     get useTerminal() {
-        return this.payment_method_id.useTerminal;
+        return !!this.payment_method_id?.useTerminal;
     }
 
     get useQr() {
-        return this.payment_method_id.useQr;
+        return !!this.payment_method_id?.useQr;
     }
 
     get useBankQrCode() {
-        return this.payment_method_id.useBankQrCode;
+        return !!this.payment_method_id?.useBankQrCode;
     }
 
     isSelected() {
