@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models, modules, _
 from odoo.exceptions import AccessError
+from odoo.addons.mail.tools.discuss import Store
 
 
 class ResUsers(models.Model):
@@ -184,3 +185,32 @@ class ResUsers(models.Model):
         :return: boolean indicating if any synchronization is active.
         """
         return False
+
+    def _store_user_fields(self, res: Store.FieldList):
+        super()._store_user_fields(res)
+        until_by_user = self._get_in_meeting_until()
+        res.attr("in_meeting_until", lambda u: until_by_user.get(u.id, False))
+
+    def _get_in_meeting_until(self):
+        if not self or "calendar.attendee" not in self.env:
+            return {}
+        now = fields.Datetime.now()
+        domain = [
+            ("state", "=", "accepted"),
+            ("event_id.show_as", "=", "busy"),
+            ("event_id.privacy", "not in", ["private", "confidential"]),
+            ("event_id.allday", "=", False),
+            ("event_id.start", "<=", now),
+            ("event_id.stop", ">=", now),
+            ("partner_id", "=", self.partner_id.id),
+        ]
+        attendees = self.env["calendar.attendee"].search(domain)
+        maxtime = max(
+            attendees.mapped("event_id.stop"),
+            default=now
+        )
+        users = attendees.mapped("partner_id.user_ids")
+        return {
+            user.id: maxtime
+            for user in users
+        }
