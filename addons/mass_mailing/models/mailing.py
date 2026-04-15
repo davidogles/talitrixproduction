@@ -762,7 +762,7 @@ class MailingMailing(models.Model):
         context = {
             **self.env.context,
             'create': False,
-            'graph_mode': 'line',
+            'graph_mode': 'bar',
             'stacked': True,
         }
         if view_filter == 'reply':
