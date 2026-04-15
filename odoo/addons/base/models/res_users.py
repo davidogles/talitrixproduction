@@ -594,14 +594,6 @@ class ResUsers(models.Model):
             # unarchive partners before unarchiving the users
             self.partner_id.action_unarchive()
 
-        res = super().write(vals)
-
-        if 'company_id' in vals:
-            for user in self:
-                # if partner is global we keep it that way
-                if user.partner_id.company_id and user.partner_id.company_id.id != vals['company_id']:
-                    user.partner_id.write({'company_id': user.company_id.id})
-
         if 'company_id' in vals or 'company_ids' in vals:
             # Access cache depends on the company, clear it
             self.env.transaction.invalidate_access_cache()
@@ -612,6 +604,14 @@ class ResUsers(models.Model):
             for env in list(self.env.transaction.envs):
                 if env.user in self:
                     reset_cached_properties(env)
+
+        res = super().write(vals)
+
+        if 'company_id' in vals:
+            for user in self:
+                # if partner is global we keep it that way
+                if user.partner_id.company_id and user.partner_id.company_id.id != vals['company_id']:
+                    user.partner_id.write({'company_id': user.company_id.id})
 
         if 'group_ids' in vals and any(self._ids):
             # clear caches linked to the users
