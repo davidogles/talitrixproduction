@@ -466,7 +466,7 @@ class MigrationCollector:
         self.file_manager = file_manager
         self.reports = []
 
-    def run_sub(self, name: str, func) -> None:
+    def run_sub(self, name: str, func, **kwargs) -> None:
         modified_before = sum(1 for f in self.file_manager if f.dirty)
         errors = []
         infos = []
@@ -477,7 +477,7 @@ class MigrationCollector:
         def log_error(path, err):
             errors.append(f"  ❌ {path}: {err}")
 
-        func(self.file_manager, log_info, log_error)
+        func(self.file_manager, log_info, log_error, **kwargs)
 
         modified_after = sum(1 for f in self.file_manager if f.dirty)
         count = modified_after - modified_before
@@ -805,7 +805,7 @@ WEB_WHITELIST = {
     "web.ListHeaderTooltip": {'field'},  # JSON stringify context
     "web.Many2ManyBinaryField.attachment_preview": {'file'},  # t-for-each above t-call
     "web.Many2ManyTagsAvatarField.option": {'autoCompleteItemScope'},  # t-slot-scope above dynamic t-call
-    "web.NavBar.AppsMenu.Sidebar": {'apps, subMenu_index'},  # nested t-calls
+    "web.NavBar.AppsMenu.Sidebar": {'apps', 'subMenu_index'},  # nested t-calls
     "web.PivotMeasure": {'cell'},  # for each + t-call
     "web.SearchPanelContent": {'section'},  # dynamic t-call
     "web.SearchPanel.Small": {'section'},  # dynamic t-call
@@ -890,6 +890,7 @@ MISC_WHITELIST = {
     "event.mailTemplateReferenceField": {'relation'},  # Nested t-inherits
     "helpdesk_timesheet.TimesheetTimerInlineForm": {'data'},  # Nested t-call/inherits
     "html_builder.invisibleSnippetEntry": {'entry', 'toggleElementVisibility'},  # t- call-context
+    "html_editor.ExternalImage": {'record'},  # nested t-inherit / t-call
     "hr_calendar.CalendarCommonRenderer.buttonWorklocation": {'multiCalendar'},  # Nested t-inherits with a xpath t-call
     "hr_calendar.AttendeeCalendarCommonPopover.body": {'slot'},  # dynamic t-call
     "hr_skills.SkillsListRenderer.Rows": {'list'},  # dynamic t-call I guess
@@ -921,13 +922,14 @@ MISC_WHITELIST = {
     "project_enterprise.TaskGanttRenderer.ColoredCellBorder": {'column'},  # Nested t-call or inherit
     "sale.ListRenderer.RecordRow": {'record', 'column', 'hasDeleteButton'},  # Nested t-inherits
     "sale_management.ListRenderer.RecordRow": {'record'},  # Nested t-inherits
+    "composition_button": {'record'},  # Weird case where we use a tname to xpath
     "sale_timesheet_enterprise.TimesheetTimerInlineForm": {'data'},  # Nested t-call or inherit
     "social.MentionsTemplate": {'option'},  # Nested t-call or inherit
     "views.ViewButtonTooltip": {'debug', 'button', 'model'},  # JSON stringify context
     "website.dialog.addFont.singlePreview": {'previewFontName'},  # Nested t-call
     "website.form_radio": {'record_index'},  # dynamic t-calls from loops
     "website.form_checkbox": {'record_index'},  # dynamic t-calls from loops
-    "website_sale.DynamicSnippetProductsOption": {'filteredTemplates'},  # dynamic t-calls from loops
+    "website_sale.DynamicSnippetProductsOption": {'filteredTemplates','isSingleMode'},  # dynamic t-calls from loops
 }
 
 
