@@ -88,7 +88,6 @@ class PortalChatter(http.Controller):
             self._get_non_empty_message_domain(),
             [
                 ("res_id", "=", thread_id),
-                ("subtype_id", "=", request.env.ref("mail.mt_comment").id),
             ],
         ])
 
