@@ -268,6 +268,20 @@ export class MoveNodePlugin extends Plugin {
 
         this.moveWidget = this.document.createElement("div");
         this.moveWidget.className = "oe-sidewidget-move oi oi-draggable";
+        const formSheet = this.widgetContainer.closest(".o_form_sheet");
+        // Calculate moveWidget's left pos in advance to avoid layout trashing
+        const moveWidgetLeftPos = anchorX - WIDGET_CONTAINER_WIDTH;
+        if (formSheet) {
+            const formSheetRect = formSheet.getBoundingClientRect();
+            const BORDER_OVERLAP_THRESHOLD = 2;
+            this.moveWidget.classList.toggle(
+                "oe_movewidget_border",
+                formSheetRect.left - moveWidgetLeftPos > BORDER_OVERLAP_THRESHOLD
+            );
+            const BORDER_OFFSET_PX = 6;
+            const cssLeft = formSheetRect.left - moveWidgetLeftPos - BORDER_OFFSET_PX;
+            this.moveWidget.style.setProperty("--border-left-pos", `${cssLeft}px`);
+        }
         this.widgetContainer.append(this.moveWidget);
 
         let moveWidgetOffsetTop = 0;
@@ -279,7 +293,7 @@ export class MoveNodePlugin extends Plugin {
         this.moveWidget.style.width = `${WIDGET_MOVE_SIZE}px`;
         this.moveWidget.style.height = `${WIDGET_MOVE_SIZE}px`;
         this.moveWidget.style.top = `${anchorY - containerRect.y - moveWidgetOffsetTop}px`;
-        this.moveWidget.style.left = `${anchorX - containerRect.x - WIDGET_CONTAINER_WIDTH}px`;
+        this.moveWidget.style.left = `${moveWidgetLeftPos - containerRect.x}px`;
 
         this.services.tooltip.add(this.moveWidget, {
             template: xml`
