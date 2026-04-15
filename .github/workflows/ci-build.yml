@@ -1,0 +1,153 @@
+name: Odoo CI
+
+on:
+  pull_request:
+    branches:
+      - "19.0"
+
+jobs:
+  build:
+    runs-on: [ self-hosted-ci-19 ]
+    env:
+      DATABASE_NAME: ${{ github.actor }}_${{ github.event.pull_request.number }}
+      FERNUNI_ADDONS_PATH: fernuni-addons
+    steps:
+
+      - name: Convert DATABASE_NAME to lowercase
+        run: echo "DATABASE_NAME=$(echo $DATABASE_NAME | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Checkout FernUni repository
+        uses: actions/checkout@v6
+        with:
+            repository: FernUni-UniDistance/funid-it-odoo-addons
+            ref: 19.0
+            path: ${{ env.FERNUNI_ADDONS_PATH }}
+
+      - name: Set execute permissions
+        run: chmod +x ${{ env.FERNUNI_ADDONS_PATH }}/funid_ci/docker/19.0/manage-docker-compose.sh
+
+      # Manage Docker Compose
+      - name: Manage Docker Compose
+        id: manage-docker-compose
+        run: echo "docker_compose_file=$(./${{ env.FERNUNI_ADDONS_PATH }}/funid_ci/docker/19.0/manage-docker-compose.sh ${{ env.DATABASE_NAME }})" >> $GITHUB_OUTPUT
+
+      - name: Use Docker Compose file
+        run: echo "Docker Compose file to use:${{ steps.manage-docker-compose.outputs.docker_compose_file }}"
+
+      - name: Compute RUNNER_NAME
+        id: runner_name
+        run: |
+          echo "runner_name=$(echo '${{ runner.name }}' | sed 's/^odoo19_/actions-runner_/')" >> $GITHUB_OUTPUT
+
+      - name: Use runner location
+        run: echo "Runner location to use:${{ steps.runner_name.outputs.runner_name }}"
+
+      - name: Run the tests via docker compose
+        id: run_tests
+        run: |
+          echo "Running: docker compose -p $DATABASE_NAME -f ${{ steps.manage-docker-compose.outputs.docker_compose_file }} up --build --abort-on-container-exit"
+          docker compose -p $DATABASE_NAME -f ${{ steps.manage-docker-compose.outputs.docker_compose_file }} up --build --abort-on-container-exit &> odoo.log
+        env:
+          GITHUB_TOKEN: ${{ secrets.PAT_PEGONZALEZS }}
+          GITHUB_OCA_TOKEN: ${{ secrets.PAT_PEGONZALEZS }}
+          GITHUB_ABACUS_TOKEN: ${{ secrets.PAT_PEGONZALEZS }}
+          ADDONS_BRANCH_NAME: 19.0
+          OCA_BRANCH_NAME: 19.0
+          ABACUS_BRANCH_NAME: 19.0
+          COMMUNITY_BRANCH_NAME: ${{ github.head_ref }}
+          ENTERPRISE_BRANCH_NAME: 19.0
+          ODOO_MODULES: ${{ needs.updated-addons.outputs.list-addons }}
+          TEST_ENABLED: "True"
+          DATABASE_NAME: ${{ env.DATABASE_NAME }}
+          CACHEBUST: ${{ github.run_number }}
+          RUNNER_FOLDER: ${{ steps.runner_name.outputs.runner_name }}
+          ADDONS_FOLDER: ${{ env.FERNUNI_ADDONS_PATH }}
+
+      - name: Populate odoo server logs after failure
+        if: failure()
+        run: |
+          cat ./odoo.log
+          exit 1
+
+      - name: Populate odoo server logs after success
+        if: success()
+        run: |
+          cat ./odoo.log
+
+      - name: If any test failed, stop the build and prune the instances and volumes
+        run: |
+          grep ' 0 failed, 0 error(s)' ./odoo.log || (docker compose -p ${{ env.DATABASE_NAME }} -f ${{ steps.manage-docker-compose.outputs.docker_compose_file }} down --volumes --remove-orphans && exit 1)
+
+      - name: Populate odoo test error
+        if: failure()
+        run: |
+          python3 ${{ env.FERNUNI_ADDONS_PATH }}/funid_ci/python_tools/test_errors.py ./odoo.log ${{ env.DATABASE_NAME }} 19.0
+          echo "========= Test Errors Log ========="
+          cat /tmp/test_errors.log
+
+      - name: Wake up existing odoo instance (detached mode)
+        run: |
+          docker compose -p $DATABASE_NAME -f ${{ steps.manage-docker-compose.outputs.docker_compose_file }} up -d &> odoo.log
+        env:
+          DATABASE_NAME: ${{ env.DATABASE_NAME }}
+          TEST_ENABLED: "False"
+          ODOO_MODULES: ""
+          RUNNER_FOLDER: ${{ steps.runner_name.outputs.runner_name }}
+          ADDONS_FOLDER: ${{ env.FERNUNI_ADDONS_PATH }}
+
+      - name: Populate odoo server logs
+        run: |
+          cat ./odoo.log
+
+      - name: Extract port number from Docker Compose file name
+        id: extract-port
+        run: echo "port=$(echo $DOCKER_COMPOSE_FILE | grep -oP '(?<=-)\d+(?=\.yml)')" >> $GITHUB_OUTPUT
+        env:
+          DOCKER_COMPOSE_FILE: ${{ steps.manage-docker-compose.outputs.docker_compose_file }}
+
+        #TODO: Add secrets with the odoo server ip
+      - name: Link to Odoo server with this PR environment
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{ secrets.PAT_PEGONZALEZS }}
+          script: |
+            const issue_number = context.issue.number;
+            const odooUrl = `http://10.1.10.141:${{ steps.extract-port.outputs.port }}`;
+            const message = `
+              Deployment parameters:
+              - Odoo URL: [${odooUrl}](${odooUrl})
+              - Server IP: http://10.1.10.141
+              - Port: ${{ steps.extract-port.outputs.port }}
+              - Database name: ${{ env.DATABASE_NAME }}
+              - User: admin
+              - Password: admin
+            `;
+            github.rest.issues.createComment({
+              issue_number: issue_number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: message
+            });
+
+      - name: Check Docker Container Status
+        run: |
+          docker ps
+
+      - name: Set Odoo system parameter
+        run: |
+          CONTAINER_ID=$(docker ps -qf "name=$DATABASE_NAME-odoo-1")
+          docker exec -e DATABASE_NAME=$DATABASE_NAME $CONTAINER_ID python3 ${{ env.FERNUNI_ADDONS_PATH }}/funid_ci/python_tools/init_odoo.py
+        env:
+          DATABASE_NAME: ${{ env.DATABASE_NAME }}
+
+      - name: Cleanup docker compose reservation always
+        if: always()
+        run: |
+          FILE="${{ steps.manage-docker-compose.outputs.docker_compose_file }}"
+          echo "Cleaning up $FILE"
+          if [ -n "$FILE" ] && [ -f "$FILE" ]; then
+            rm -f "$FILE"
+          fi

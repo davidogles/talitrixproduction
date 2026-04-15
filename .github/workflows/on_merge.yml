@@ -1,0 +1,87 @@
+name: Upload codecov and clean docker containers
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - "19.0"
+
+jobs:
+  UpdateCodecovFinal:
+
+    name: codecov second upload
+    runs-on: self-hosted-ci-19
+    env:
+      DATABASE_NAME: ${{ github.event.pull_request.user.login }}_${{ github.event.pull_request.number }}
+      FERNUNI_ADDONS_PATH: fernuni-addons
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout FernUni repository
+        uses: actions/checkout@v6
+        with:
+            repository: FernUni-UniDistance/funid-it-odoo-addons
+            ref: 19.0
+            path: ${{ env.FERNUNI_ADDONS_PATH }}
+
+      - name: Convert DATABASE_NAME to lowercase
+        run: echo "DATABASE_NAME_LOWER=$(echo $DATABASE_NAME | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+
+      # Clean docker containers and network associated to PR
+      - name: Post. Clean docker containers and network
+        if: always()
+        run: |
+          if [[ -f "${{ env.FERNUNI_ADDONS_PATH }}/funid_ci/docker/19.0/purge_docker.sh" ]]; then
+            chmod +x ${{ env.FERNUNI_ADDONS_PATH }}/funid_ci/docker/19.0/purge_docker.sh
+            # Use aggressive cleanup only on merge (not just PR close)
+            if [[ "${{ github.event.pull_request.merged }}" == "true" ]]; then
+              ${{ env.FERNUNI_ADDONS_PATH }}/funid_ci/docker/19.0/purge_docker.sh "${{ env.DATABASE_NAME_LOWER }}" --aggressive
+            else
+              ${{ env.FERNUNI_ADDONS_PATH }}/funid_ci/docker/19.0/purge_docker.sh "${{ env.DATABASE_NAME_LOWER }}"
+            fi
+          else
+            echo "Warning: purge_docker.sh script not found"
+          fi
+
+      # Delete source branch if PR was merged
+      - name: Delete source branch
+        if: github.event.pull_request.merged == true
+        run: |
+          BRANCH_NAME="${{ github.event.pull_request.head.ref }}"
+          REPO_OWNER="${{ github.repository_owner }}"
+          REPO_NAME="${{ github.event.repository.name }}"
+
+          # Protected branches that should never be deleted
+          PROTECTED_BRANCHES="19.0|17.0"
+
+          echo "🗑️  Checking branch for deletion: $BRANCH_NAME"
+
+          # Check if branch is protected
+          if [[ "$BRANCH_NAME" =~ ^($PROTECTED_BRANCHES)$ ]]; then
+            echo "🛡️  Protected branch '$BRANCH_NAME' will not be deleted"
+            echo "   Protected branches: 19.0, 17.0"
+          else
+            echo "🗑️  Deleting merged branch: $BRANCH_NAME"
+
+            # Delete the branch using GitHub API
+            response=$(curl -s -w "HTTPSTATUS:%{http_code}" \
+              -X DELETE \
+              -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+              -H "Accept: application/vnd.github.v3+json" \
+              "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/git/refs/heads/$BRANCH_NAME")
+
+            http_status=$(echo $response | tr -d '\n' | sed -e 's/.*HTTPSTATUS://')
+            response_body=$(echo $response | sed -e 's/HTTPSTATUS:.*//g')
+
+            if [[ "$http_status" -eq 204 ]]; then
+              echo "✅ Branch '$BRANCH_NAME' deleted successfully"
+            elif [[ "$http_status" -eq 422 ]]; then
+              echo "ℹ️  Branch '$BRANCH_NAME' was already deleted or is the default branch"
+            elif [[ "$http_status" -eq 404 ]]; then
+              echo "ℹ️  Branch '$BRANCH_NAME' not found (may have been deleted already)"
+            else
+              echo "⚠️  Failed to delete branch '$BRANCH_NAME' (HTTP $http_status)"
+              echo "Response: $response_body"
+            fi
+          fi
